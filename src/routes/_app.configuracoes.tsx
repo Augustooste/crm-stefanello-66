@@ -11,6 +11,7 @@ import { StagesTab } from "@/components/settings/StagesTab";
 import { TagsTab } from "@/components/settings/TagsTab";
 import { TeamTab } from "@/components/settings/TeamTab";
 import { NotificationsTab } from "@/components/settings/NotificationsTab";
+import { CommercialCreditTab } from "@/components/settings/CommercialCreditTab";
 
 export const Route = createFileRoute("/_app/configuracoes")({
   beforeLoad: ({ context }) => requireAdmin(context.queryClient),
@@ -37,6 +38,7 @@ const SETTINGS_TABS = [
   { key: "funil", label: "Funil de vendas", visible: true },
   { key: "tags", label: "Etiquetas", visible: true },
   { key: "equipe", label: "Equipe", visible: true },
+  { key: "credito", label: "Crédito comercial", visible: true },
   { key: "aparencia", label: "Aparência", visible: true },
   { key: "notificacoes", label: "Notificações", visible: true },
   { key: "perfil", label: "Perfil do negócio", visible: false },
@@ -88,6 +90,7 @@ function ConfiguracoesPage() {
           <TabsContent value="funil"><StagesTab /></TabsContent>
           <TabsContent value="tags"><TagsTab /></TabsContent>
           <TabsContent value="equipe"><TeamTab /></TabsContent>
+          <TabsContent value="credito"><CommercialCreditTab /></TabsContent>
           <TabsContent value="aparencia"><AppearanceTab /></TabsContent>
           <TabsContent value="notificacoes"><NotificationsTab /></TabsContent>
         </Tabs>
