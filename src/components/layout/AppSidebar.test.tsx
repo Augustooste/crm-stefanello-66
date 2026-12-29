@@ -35,21 +35,26 @@ beforeEach(() => {
 });
 
 describe("menu por papel comercial", () => {
-  it.each(["agent", "finance"] as const)("Vendedor e Financeiro veem somente os quatro itens operacionais", (role) => {
-    renderSidebar(role);
+  it("Vendedor também vê Recompra", () => {
+    renderSidebar("agent");
+    expect(navigationLabels()).toEqual(["Visão geral", "Funil", "Contatos", "Recompra", "Atividades"]);
+  });
+
+  it("Financeiro vê somente os quatro itens operacionais", () => {
+    renderSidebar("finance");
     expect(navigationLabels()).toEqual(["Visão geral", "Funil", "Contatos", "Atividades"]);
   });
 
   it("Gestor também vê Relatórios, mas não Configurações", () => {
     renderSidebar("manager");
-    expect(navigationLabels()).toEqual(["Visão geral", "Funil", "Contatos", "Atividades", "Relatórios"]);
+    expect(navigationLabels()).toEqual(["Visão geral", "Funil", "Contatos", "Recompra", "Atividades", "Relatórios"]);
     expect(screen.queryByText("Configurações")).not.toBeInTheDocument();
   });
 
   it("Administrador vê Relatórios, Configurações, Conversas e Acompanhamento automático", () => {
     renderSidebar("admin");
     expect(navigationLabels()).toEqual([
-      "Visão geral", "Funil", "Conversas", "Contatos", "Atividades",
+      "Visão geral", "Funil", "Conversas", "Contatos", "Recompra", "Atividades",
       "Acompanhamento automático", "Relatórios", "Configurações",
     ]);
   });

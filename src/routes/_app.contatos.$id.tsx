@@ -63,6 +63,8 @@ import {
   type TimelineEvent,
   type TimelineEventKind,
 } from "@/lib/contact-timeline";
+import { ContactHandoffCard } from "@/components/contacts/ContactHandoffCard";
+import { ContactPurchasesCard } from "@/components/contacts/ContactPurchasesCard";
 import { ContactQualificationCard } from "@/components/contacts/ContactQualificationCard";
 
 export const Route = createFileRoute("/_app/contatos/$id")({
@@ -222,7 +224,7 @@ function ContactDetail() {
       const { data, error } = await supabase
         .from("contacts")
         .select(
-          "id, tenant_id, name, phone, email, source, tags, notes, ai_paused, created_at, deleted_at, merged_into_id, ai_memory, company_id, status, job_title, department, address_street, address_city, address_state, address_zip, address_country, birthday, website, instagram, linkedin, description, avatar_url, owner_id, lead_origin, segment, monthly_volume_kg, current_supplier, products_interest, client_origin, opened_by, portfolio_owner_id, follow_up_owner_id, portfolio_transferred_at, out_of_area, region_id",
+          "id, tenant_id, name, phone, email, source, tags, notes, ai_paused, created_at, deleted_at, merged_into_id, ai_memory, company_id, status, job_title, department, address_street, address_city, address_state, address_zip, address_country, birthday, website, instagram, linkedin, description, avatar_url, owner_id, lead_origin, segment, monthly_volume_kg, current_supplier, products_interest, client_origin, opened_by, portfolio_owner_id, follow_up_owner_id, portfolio_transferred_at, out_of_area, region_id, cnpj, erp_code, recurrence_days, next_call_at",
         )
         .eq("id", id)
         .maybeSingle();
@@ -861,8 +863,18 @@ function ContactDetail() {
                 value={contact.products_interest?.join(", ") || "—"}
               />
               <Field label="Responsável" value={memberName(contact.owner_id)} />
+              <Field label="CNPJ" value={contact.cnpj || "—"} />
+              <Field label="Código no Cigam" value={contact.erp_code || "—"} />
             </CardContent>
           </Card>
+          <ContactPurchasesCard
+            contact={contact}
+            readOnly={isReadOnly || profile?.role === "finance"}
+          />
+          <ContactHandoffCard
+            contact={contact}
+            readOnly={isReadOnly || profile?.role === "finance"}
+          />
           <Card>
             <CardHeader>
               <CardTitle className="text-card-title">Comissão</CardTitle>

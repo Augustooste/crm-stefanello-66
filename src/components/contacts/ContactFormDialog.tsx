@@ -93,6 +93,10 @@ export type ContactRow = {
   description?: string | null;
   avatar_url?: string | null;
   owner_id?: string | null;
+  cnpj?: string | null;
+  erp_code?: string | null;
+  recurrence_days?: number | null;
+  next_call_at?: string | null;
   lead_origin?: LeadOrigin | null;
   segment?: CustomerSegment | null;
   monthly_volume_kg?: number | null;
@@ -129,6 +133,13 @@ const baseSchema = z.object({
   instagram: z.string().optional(),
   linkedin: z.string().url("URL inválida").optional().or(z.literal("")),
   description: z.string().optional(),
+  cnpj: z
+    .string()
+    .refine(
+      (v) => !v.trim() || v.replace(/\W/g, "").length === 14,
+      "CNPJ precisa ter 14 caracteres",
+    ),
+  erp_code: z.string(),
   owner_id: z.string(),
   lead_origin: z.string(),
   segment: z.string(),
@@ -329,6 +340,8 @@ export function ContactFormDialog({
     instagram: "",
     linkedin: "",
     description: "",
+    cnpj: "",
+    erp_code: "",
     owner_id: "",
     lead_origin: "",
     segment: "",
@@ -360,6 +373,8 @@ export function ContactFormDialog({
     instagram: c?.instagram ?? "",
     linkedin: c?.linkedin ?? "",
     description: c?.description ?? "",
+    cnpj: c?.cnpj ?? "",
+    erp_code: c?.erp_code ?? "",
     owner_id: c?.owner_id ?? "",
     lead_origin: c?.lead_origin ?? "",
     segment: c?.segment ?? "",
@@ -433,6 +448,9 @@ export function ContactFormDialog({
         instagram: data.instagram || null,
         linkedin: data.linkedin || null,
         description: data.description || null,
+        // Só letras e números: é a chave para cruzar com o Cigam.
+        cnpj: data.cnpj.replace(/\W/g, "").toUpperCase() || null,
+        erp_code: data.erp_code.trim() || null,
         lead_origin: (data.lead_origin || null) as LeadOrigin | null,
         // `source` acompanha a origem do funil; texto antigo só fica se não houver origem.
         source: data.lead_origin || contact?.source || null,
@@ -724,6 +742,17 @@ export function ContactFormDialog({
               </p>
             ) : null}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="cnpj">CNPJ</Label>
+                <Input id="cnpj" {...register("cnpj")} aria-invalid={!!errors.cnpj} />
+                {errors.cnpj && (
+                  <p className="text-caption text-destructive">{errors.cnpj.message}</p>
+                )}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="erp_code">Código do cliente no Cigam</Label>
+                <Input id="erp_code" {...register("erp_code")} />
+              </div>
               <SelectField
                 label="Segmento *"
                 value={watch("segment")}

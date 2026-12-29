@@ -2128,6 +2128,7 @@ export type Database = {
           ai_paused: boolean
           avatar_url: string | null
           birthday: string | null
+          cnpj: string | null
           client_origin:
             | Database["public"]["Enums"]["client_origin_type"]
             | null
@@ -2140,6 +2141,9 @@ export type Database = {
           description: string | null
           email: string | null
           follow_up_owner_id: string | null
+          erp_code: string | null
+          next_call_at: string | null
+          recurrence_days: number | null
           id: string
           instagram: string | null
           job_title: string | null
@@ -2177,6 +2181,7 @@ export type Database = {
           ai_paused?: boolean
           avatar_url?: string | null
           birthday?: string | null
+          cnpj?: string | null
           client_origin?:
             | Database["public"]["Enums"]["client_origin_type"]
             | null
@@ -2189,6 +2194,9 @@ export type Database = {
           description?: string | null
           email?: string | null
           follow_up_owner_id?: string | null
+          erp_code?: string | null
+          next_call_at?: string | null
+          recurrence_days?: number | null
           id?: string
           instagram?: string | null
           job_title?: string | null
@@ -2226,6 +2234,7 @@ export type Database = {
           ai_paused?: boolean
           avatar_url?: string | null
           birthday?: string | null
+          cnpj?: string | null
           client_origin?:
             | Database["public"]["Enums"]["client_origin_type"]
             | null
@@ -2238,6 +2247,9 @@ export type Database = {
           description?: string | null
           email?: string | null
           follow_up_owner_id?: string | null
+          erp_code?: string | null
+          next_call_at?: string | null
+          recurrence_days?: number | null
           id?: string
           instagram?: string | null
           job_title?: string | null
@@ -6167,6 +6179,7 @@ export type Database = {
       }
       tenant_commercial_settings: {
         Row: {
+          default_recurrence_days: number
           created_at: string
           external_seller_rs_profile_id: string | null
           finance_profile_id: string | null
@@ -7199,6 +7212,140 @@ export type Database = {
           },
         ]
       }
+      customer_orders: {
+        Row: {
+          contact_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          order_number: string | null
+          ordered_at: string
+          source: string
+          source_deal_id: string | null
+          tenant_id: string
+          value: number
+        }
+        Insert: {
+          contact_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          order_number?: string | null
+          ordered_at: string
+          source?: string
+          source_deal_id?: string | null
+          tenant_id: string
+          value: number
+        }
+        Update: {
+          contact_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          order_number?: string | null
+          ordered_at?: string
+          source?: string
+          source_deal_id?: string | null
+          tenant_id?: string
+          value?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_orders_contact_id_tenant_id_fkey"
+            columns: ["contact_id", "tenant_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id", "tenant_id"]
+          },
+        ]
+      }
+      external_sellers: {
+        Row: {
+          active: boolean
+          created_at: string
+          id: string
+          name: string
+          phone: string | null
+          region: string | null
+          tenant_id: string
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          name: string
+          phone?: string | null
+          region?: string | null
+          tenant_id: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          name?: string
+          phone?: string | null
+          region?: string | null
+          tenant_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      lead_handoffs: {
+        Row: {
+          contact_id: string
+          external_seller_id: string
+          handed_off_at: string
+          handed_off_by: string
+          id: string
+          interest: string | null
+          message: string | null
+          reason: string
+          tenant_id: string
+          visit_status: string
+        }
+        Insert: {
+          contact_id: string
+          external_seller_id: string
+          handed_off_at?: string
+          handed_off_by?: string
+          id?: string
+          interest?: string | null
+          message?: string | null
+          reason: string
+          tenant_id: string
+          visit_status?: string
+        }
+        Update: {
+          contact_id?: string
+          external_seller_id?: string
+          handed_off_at?: string
+          handed_off_by?: string
+          id?: string
+          interest?: string | null
+          message?: string | null
+          reason?: string
+          tenant_id?: string
+          visit_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lead_handoffs_contact_id_tenant_id_fkey"
+            columns: ["contact_id", "tenant_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id", "tenant_id"]
+          },
+          {
+            foreignKeyName: "lead_handoffs_external_seller_id_tenant_id_fkey"
+            columns: ["external_seller_id", "tenant_id"]
+            isOneToOne: false
+            referencedRelation: "external_sellers"
+            referencedColumns: ["id", "tenant_id"]
+          },
+        ]
+      }
     }
     Views: {
       deal_owner_leaderboard: {
@@ -7359,6 +7506,33 @@ export type Database = {
           month: string | null
           spend: number | null
           tenant_id: string | null
+        }
+        Relationships: []
+      }
+      v_stef_customer_purchases: {
+        Row: {
+          average_value: number | null
+          contact_id: string | null
+          first_order_at: string | null
+          first_order_value: number | null
+          last_order_at: string | null
+          orders_count: number | null
+          repeat_value: number | null
+          tenant_id: string | null
+          total_value: number | null
+        }
+        Relationships: []
+      }
+      v_stef_external_seller_results: {
+        Row: {
+          bought: number | null
+          external_seller_id: string | null
+          month: string | null
+          received: number | null
+          revenue: number | null
+          seller_name: string | null
+          tenant_id: string | null
+          visited: number | null
         }
         Relationships: []
       }
@@ -8132,6 +8306,16 @@ export type Database = {
           previous: string
         }[]
       }
+      register_customer_call: {
+        Args: {
+          p_contact_id: string
+          p_next_call?: string
+          p_note?: string
+          p_order_value?: number
+          p_result: string
+        }
+        Returns: undefined
+      }
       grant_commercial_credit: {
         Args: {
           p_amount: number
@@ -8533,6 +8717,9 @@ export type Database = {
         | "mercado"
         | "padaria"
         | "distribuidor"
+        | "lanchonete"
+        | "confeitaria"
+        | "cozinha_industrial"
         | "outro"
       lead_origin_type:
         | "trafego_pago_site"
@@ -8687,6 +8874,9 @@ export const Constants = {
         "mercado",
         "padaria",
         "distribuidor",
+        "lanchonete",
+        "confeitaria",
+        "cozinha_industrial",
         "outro",
       ],
       lead_origin_type: [

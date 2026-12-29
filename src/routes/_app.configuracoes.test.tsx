@@ -24,6 +24,7 @@ vi.mock("@/components/settings/TagsTab", () => ({ TagsTab: () => <div data-testi
 vi.mock("@/components/settings/TeamTab", () => ({ TeamTab: () => <div data-testid="tab-equipe" /> }));
 vi.mock("@/components/settings/NotificationsTab", () => ({ NotificationsTab: () => <div data-testid="tab-notificacoes" /> }));
 vi.mock("@/components/settings/CommercialCreditTab", () => ({ CommercialCreditTab: () => <div data-testid="tab-credito" /> }));
+vi.mock("@/components/settings/ExternalSellersTab", () => ({ ExternalSellersTab: () => <div data-testid="tab-vendedores" /> }));
 
 const ConfiguracoesPage = Route.options.component!;
 
@@ -33,10 +34,10 @@ beforeEach(() => {
 });
 
 describe("configurações do Administrador", () => {
-  it("oferece somente as sete abas liberadas", () => {
+  it("oferece somente as oito abas liberadas", () => {
     renderWithQueryClient(<ConfiguracoesPage />);
     expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
-      "Empresa", "Funil de vendas", "Etiquetas", "Equipe", "Crédito comercial", "Aparência", "Notificações",
+      "Empresa", "Funil de vendas", "Etiquetas", "Equipe", "Crédito comercial", "Vendedores externos", "Aparência", "Notificações",
     ]);
     for (const hidden of ["Perfil do negócio", "IA", "Integrações e Plugins", "Visualização", "Desenvolvedores", "Supressões", "Erros do app", "Incidentes", "Ambiente"]) {
       expect(screen.queryByRole("tab", { name: hidden })).not.toBeInTheDocument();

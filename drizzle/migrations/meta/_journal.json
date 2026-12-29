@@ -57,6 +57,13 @@
       "when": 1796180000000,
       "tag": "0007_stef_commercial_credit",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798575600000,
+      "tag": "0008_stef_recompra_vendedor_externo",
+      "breakpoints": true
     }
   ]
 }

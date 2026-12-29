@@ -33,6 +33,7 @@ import { Route as AppNurtureRouteImport } from './routes/_app.nurture'
 import { Route as AppPerfilRouteImport } from './routes/_app.perfil'
 import { Route as AppPipelineRouteImport } from './routes/_app.pipeline'
 import { Route as AppProdutosRouteImport } from './routes/_app.produtos'
+import { Route as AppRecompraRouteImport } from './routes/_app.recompra'
 import { Route as AppRelatoriosRouteImport } from './routes/_app.relatorios'
 import { Route as AppTemplatesRouteImport } from './routes/_app.templates'
 import { Route as FFormIdRouteImport } from './routes/f.$formId'
@@ -168,6 +169,11 @@ const AppProdutosRoute = AppProdutosRouteImport.update({
   path: '/produtos',
   getParentRoute: () => AppRoute,
 } as any)
+const AppRecompraRoute = AppRecompraRouteImport.update({
+  id: '/recompra',
+  path: '/recompra',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppRelatoriosRoute = AppRelatoriosRouteImport.update({
   id: '/relatorios',
   path: '/relatorios',
@@ -268,6 +274,7 @@ export interface FileRoutesByFullPath {
   '/perfil': typeof AppPerfilRoute
   '/pipeline': typeof AppPipelineRoute
   '/produtos': typeof AppProdutosRouteWithChildren
+  '/recompra': typeof AppRecompraRoute
   '/relatorios': typeof AppRelatoriosRoute
   '/templates': typeof AppTemplatesRoute
   '/f/$formId': typeof FFormIdRoute
@@ -304,6 +311,7 @@ export interface FileRoutesByTo {
   '/nurture': typeof AppNurtureRoute
   '/perfil': typeof AppPerfilRoute
   '/pipeline': typeof AppPipelineRoute
+  '/recompra': typeof AppRecompraRoute
   '/relatorios': typeof AppRelatoriosRoute
   '/templates': typeof AppTemplatesRoute
   '/f/$formId': typeof FFormIdRoute
@@ -346,6 +354,7 @@ export interface FileRoutesById {
   '/_app/perfil': typeof AppPerfilRoute
   '/_app/pipeline': typeof AppPipelineRoute
   '/_app/produtos': typeof AppProdutosRouteWithChildren
+  '/_app/recompra': typeof AppRecompraRoute
   '/_app/relatorios': typeof AppRelatoriosRoute
   '/_app/templates': typeof AppTemplatesRoute
   '/f/$formId': typeof FFormIdRoute
@@ -388,6 +397,7 @@ export interface FileRouteTypes {
     | '/perfil'
     | '/pipeline'
     | '/produtos'
+    | '/recompra'
     | '/relatorios'
     | '/templates'
     | '/f/$formId'
@@ -424,6 +434,7 @@ export interface FileRouteTypes {
     | '/nurture'
     | '/perfil'
     | '/pipeline'
+    | '/recompra'
     | '/relatorios'
     | '/templates'
     | '/f/$formId'
@@ -465,6 +476,7 @@ export interface FileRouteTypes {
     | '/_app/perfil'
     | '/_app/pipeline'
     | '/_app/produtos'
+    | '/_app/recompra'
     | '/_app/relatorios'
     | '/_app/templates'
     | '/f/$formId'
@@ -662,6 +674,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProdutosRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/recompra': {
+      id: '/_app/recompra'
+      path: '/recompra'
+      fullPath: '/recompra'
+      preLoaderRoute: typeof AppRecompraRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/relatorios': {
       id: '/_app/relatorios'
       path: '/relatorios'
@@ -849,6 +868,7 @@ interface AppRouteChildren {
   AppPerfilRoute: typeof AppPerfilRoute
   AppPipelineRoute: typeof AppPipelineRoute
   AppProdutosRoute: typeof AppProdutosRouteWithChildren
+  AppRecompraRoute: typeof AppRecompraRoute
   AppRelatoriosRoute: typeof AppRelatoriosRoute
   AppTemplatesRoute: typeof AppTemplatesRoute
   AppDocumentacaoWebhooksRoute: typeof AppDocumentacaoWebhooksRoute
@@ -875,6 +895,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppPerfilRoute: AppPerfilRoute,
   AppPipelineRoute: AppPipelineRoute,
   AppProdutosRoute: AppProdutosRouteWithChildren,
+  AppRecompraRoute: AppRecompraRoute,
   AppRelatoriosRoute: AppRelatoriosRoute,
   AppTemplatesRoute: AppTemplatesRoute,
   AppDocumentacaoWebhooksRoute: AppDocumentacaoWebhooksRoute,
