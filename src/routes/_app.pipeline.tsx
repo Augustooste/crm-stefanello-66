@@ -73,6 +73,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { originLabel } from "@/lib/stefanello-contact";
 import { supabase } from "@/integrations/supabase/client";
 import { useCurrentProfile, useTenantProfiles } from "@/lib/api/session";
 import { usePluginActive } from "@/lib/api/plugins";
@@ -1551,7 +1552,7 @@ function DealCardBody({
             </StatusBadge>
           )}
           {deal.contact?.source && (
-            <StatusBadge variant="outline">{deal.contact.source}</StatusBadge>
+            <StatusBadge variant="outline">{originLabel(null, deal.contact.source)}</StatusBadge>
           )}
         </div>
       )}

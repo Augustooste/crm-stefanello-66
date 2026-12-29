@@ -32,7 +32,7 @@ import { FollowUpSuggestionBanner } from "@/components/inbox/FollowUpSuggestionB
 import { AiMemoryCard, type OpenDealSignal } from "@/features/contacts/ai-memory-card";
 import { useAppointmentLabel } from "@/routes/_app.agenda";
 import { usePluginActive } from "@/lib/api/plugins";
-import { useCurrentProfile } from "@/lib/api/session";
+import { useCurrentProfile, useTenantProfiles } from "@/lib/api/session";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { iniciaisDe } from "@/components/common/InitialsAvatar";
 import { useContactAvatarUrl } from "@/lib/api/contact-avatar";
@@ -46,6 +46,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/common/EmptyState";
 import { supabase } from "@/integrations/supabase/client";
 import { formatBRL, formatDate, formatDateTime, formatUSD, relativeFromNow } from "@/lib/format";
+import {
+  CLIENT_ORIGIN_LABELS,
+  formatKg,
+  originLabel,
+  segmentLabel,
+} from "@/lib/stefanello-contact";
 import type { Json } from "@/integrations/supabase/types";
 import {
   buildContactTimeline,
@@ -128,6 +134,7 @@ type ContactDetailRow = ContactRow & {
   deleted_at: string | null;
   merged_into_id: string | null;
   ai_memory: Json | null;
+  region_id?: string | null;
 };
 
 type StageHistoryRow = {
@@ -201,6 +208,9 @@ function ContactDetail() {
   const appointmentLabel = useAppointmentLabel();
   const agendaActive = usePluginActive("agenda");
   const { data: profile } = useCurrentProfile();
+  const { data: tenantProfiles = [] } = useTenantProfiles();
+  const memberName = (memberId: string | null | undefined) =>
+    memberId ? (tenantProfiles.find((p) => p.id === memberId)?.name ?? "Usuário removido") : "—";
   const companiesActive = usePluginActive("companies");
 
   const contactQuery = useQuery({
@@ -212,7 +222,7 @@ function ContactDetail() {
       const { data, error } = await supabase
         .from("contacts")
         .select(
-          "id, tenant_id, name, phone, email, source, tags, notes, ai_paused, created_at, deleted_at, merged_into_id, ai_memory, company_id, status, job_title, department, address_street, address_city, address_state, address_zip, address_country, birthday, website, instagram, linkedin, description, avatar_url",
+          "id, tenant_id, name, phone, email, source, tags, notes, ai_paused, created_at, deleted_at, merged_into_id, ai_memory, company_id, status, job_title, department, address_street, address_city, address_state, address_zip, address_country, birthday, website, instagram, linkedin, description, avatar_url, owner_id, lead_origin, segment, monthly_volume_kg, current_supplier, products_interest, client_origin, opened_by, portfolio_owner_id, follow_up_owner_id, portfolio_transferred_at, out_of_area, region_id",
         )
         .eq("id", id)
         .maybeSingle();
@@ -339,15 +349,13 @@ function ContactDetail() {
           stageNames.set(s.id, s.name);
       }
 
-      return rows.map(
-        (r): StageChangeTimelineSource => ({
-          id: r.id,
-          deal_title: r.deal?.title ?? null,
-          from_stage_name: r.from_stage_id ? (stageNames.get(r.from_stage_id) ?? null) : null,
-          to_stage_name: r.to_stage_id ? (stageNames.get(r.to_stage_id) ?? null) : null,
-          created_at: r.created_at,
-        }),
-      );
+      return rows.map((r): StageChangeTimelineSource => ({
+        id: r.id,
+        deal_title: r.deal?.title ?? null,
+        from_stage_name: r.from_stage_id ? (stageNames.get(r.from_stage_id) ?? null) : null,
+        to_stage_name: r.to_stage_id ? (stageNames.get(r.to_stage_id) ?? null) : null,
+        created_at: r.created_at,
+      }));
     },
   });
 
@@ -475,9 +483,7 @@ function ContactDetail() {
         .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
         .map((m) => ({
           sender: (m.sender === "contact" || m.sender === "ai" ? m.sender : "agent") as
-            | "contact"
-            | "agent"
-            | "ai",
+            "contact" | "agent" | "ai",
           content: m.content,
         })),
     [timelineMessagesQuery.data],
@@ -599,7 +605,7 @@ function ContactDetail() {
       </Link>
       <PageHeader
         title={contact.name}
-        description={`Criado em ${formatDate(contact.created_at)}${contact.source ? ` • ${contact.source}` : ""}`}
+        description={`Criado em ${formatDate(contact.created_at)}${originLabel(contact.lead_origin, contact.source) ? ` • ${originLabel(contact.lead_origin, contact.source)}` : ""}`}
         actions={
           <>
             <Button
@@ -646,8 +652,14 @@ function ContactDetail() {
             <Button
               variant="outline"
               onClick={() => setOpenEdit(true)}
-              disabled={isReadOnly}
-              title={isReadOnly ? "Contato fundido/removido não pode ser editado" : undefined}
+              disabled={isReadOnly || profile?.role === "finance"}
+              title={
+                isReadOnly
+                  ? "Contato fundido/removido não pode ser editado"
+                  : profile?.role === "finance"
+                    ? "O Financeiro não edita contatos"
+                    : undefined
+              }
             >
               <Pencil className="mr-1 h-4 w-4" /> Editar
             </Button>
@@ -816,7 +828,63 @@ function ContactDetail() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="dados" className="mt-4">
+        <TabsContent value="dados" className="mt-4 space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex flex-wrap items-center gap-2 text-card-title">
+                Dados comerciais
+                {contact.out_of_area && (
+                  <StatusBadge variant="destructive">Fora da área</StatusBadge>
+                )}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <Field
+                label="Origem"
+                value={originLabel(contact.lead_origin, contact.source) ?? "—"}
+              />
+              <Field label="Segmento" value={segmentLabel(contact.segment) ?? "—"} />
+              <Field
+                label="Cidade / UF"
+                value={
+                  [contact.address_city, contact.address_state].filter(Boolean).join(" / ") || "—"
+                }
+              />
+              <Field label="Cidade na rota" value={contact.region_id ? "Sim" : "Não"} />
+              <Field
+                label="Volume estimado por mês"
+                value={formatKg(contact.monthly_volume_kg) ?? "—"}
+              />
+              <Field label="Fornecedor atual" value={contact.current_supplier || "—"} />
+              <Field
+                label="Produtos de interesse"
+                value={contact.products_interest?.join(", ") || "—"}
+              />
+              <Field label="Responsável" value={memberName(contact.owner_id)} />
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-card-title">Comissão</CardTitle>
+            </CardHeader>
+            <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <Field
+                label="Origem do cliente"
+                value={contact.client_origin ? CLIENT_ORIGIN_LABELS[contact.client_origin] : "—"}
+              />
+              <Field label="Quem abriu" value={memberName(contact.opened_by)} />
+              <Field label="Dono da carteira" value={memberName(contact.portfolio_owner_id)} />
+              <Field label="Acompanhamento" value={memberName(contact.follow_up_owner_id)} />
+              <Field
+                label="Data da transferência"
+                value={
+                  contact.portfolio_transferred_at
+                    ? formatDate(contact.portfolio_transferred_at)
+                    : "—"
+                }
+              />
+            </CardContent>
+          </Card>
           <Card>
             <CardHeader>
               <CardTitle className="text-card-title">Informações</CardTitle>
@@ -826,7 +894,6 @@ function ContactDetail() {
               <Field label="Situação" value={contact.status || "—"} />
               <Field label="Telefone" value={contact.phone || "—"} />
               <Field label="E-mail" value={contact.email || "—"} />
-              <Field label="Origem" value={contact.source || "—"} />
               <Field label="Cargo" value={contact.job_title || "—"} />
               <Field label="Departamento" value={contact.department || "—"} />
               <Field

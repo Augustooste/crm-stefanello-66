@@ -62,6 +62,15 @@ import {
 } from "@/components/ui/alert-dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate } from "@/lib/format";
+import {
+  LEAD_ORIGIN_LABELS,
+  SEGMENT_LABELS,
+  formatKg,
+  originLabel,
+  segmentLabel,
+  type CustomerSegment,
+  type LeadOrigin,
+} from "@/lib/stefanello-contact";
 
 const PAGE_SIZE = 10;
 
@@ -104,6 +113,38 @@ export const Route = createFileRoute("/_app/contatos/")({
   component: ContactsPage,
 });
 
+function FilterSelect({
+  label,
+  allLabel,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  allLabel: string;
+  value: string;
+  onChange: (v: string) => void;
+  options: [string, string][];
+}) {
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger className="h-9 w-auto min-w-[130px]" aria-label={`Filtrar por ${label}`}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="all">{allLabel}</SelectItem>
+        {options.map(([v, text]) => (
+          <SelectItem key={v} value={v}>
+            {text}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+const NO_FILTERS = { origin: "all", segment: "all", uf: "all", owner: "all", area: "all" };
+
 function ContactsPage() {
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -111,6 +152,7 @@ function ContactsPage() {
   const [tags, setTags] = useState<string[]>([]);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [onlyMine, setOnlyMine] = useState(false);
+  const [filters, setFilters] = useState(NO_FILTERS);
   const [page, setPage] = useState(1);
   const [openNew, setOpenNew] = useState(false);
   const [openImport, setOpenImport] = useState(false);
@@ -131,7 +173,7 @@ function ContactsPage() {
       const { data, error } = await supabase
         .from("contacts")
         .select(
-          "id, tenant_id, name, phone, email, source, tags, notes, ai_paused, status, owner_id, created_at",
+          "id, tenant_id, name, phone, email, source, tags, notes, ai_paused, status, owner_id, created_at, address_city, address_state, lead_origin, segment, monthly_volume_kg, out_of_area",
         )
         .is("deleted_at", null)
         .order("created_at", { ascending: false })
@@ -161,26 +203,55 @@ function ContactsPage() {
   const filtered = useMemo(() => {
     const t = q.trim().toLowerCase();
     return contacts.filter((c) => {
-      if (t && ![c.name, c.phone ?? "", c.email ?? ""].some((v) => v.toLowerCase().includes(t)))
+      if (
+        t &&
+        ![c.name, c.phone ?? "", c.email ?? "", c.address_city ?? ""].some((v) =>
+          v.toLowerCase().includes(t),
+        )
+      )
         return false;
       if (tags.length && !tags.some((tag) => c.tags?.includes(tag))) return false;
       if (statusFilter !== "all" && c.status !== statusFilter) return false;
       if (onlyMine && c.owner_id !== profile?.id) return false;
+      if (filters.origin !== "all" && c.lead_origin !== filters.origin) return false;
+      if (filters.segment !== "all" && c.segment !== filters.segment) return false;
+      if (filters.uf !== "all" && c.address_state !== filters.uf) return false;
+      if (filters.owner !== "all" && c.owner_id !== filters.owner) return false;
+      if (filters.area !== "all" && !!c.out_of_area !== (filters.area === "out")) return false;
       return true;
     });
-  }, [contacts, q, tags, statusFilter, onlyMine, profile?.id]);
+  }, [contacts, q, tags, statusFilter, onlyMine, filters, profile?.id]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
   const paged = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
-  const hasActiveFilters = q !== "" || tags.length > 0 || statusFilter !== "all" || onlyMine;
+  const ufs = useMemo(
+    () =>
+      Array.from(new Set(contacts.map((c) => c.address_state).filter((v): v is string => !!v)))
+        .sort()
+        .map((v): [string, string] => [v, v]),
+    [contacts],
+  );
+  const setFilter = (key: keyof typeof NO_FILTERS) => (value: string) => {
+    setFilters((prev) => ({ ...prev, [key]: value }));
+    setPage(1);
+  };
+  const canEdit = profile?.role !== "finance";
+
+  const hasActiveFilters =
+    q !== "" ||
+    tags.length > 0 ||
+    statusFilter !== "all" ||
+    onlyMine ||
+    Object.values(filters).some((v) => v !== "all");
 
   const clearSearch = () => {
     setQ("");
     setTags([]);
     setStatusFilter("all");
     setOnlyMine(false);
+    setFilters(NO_FILTERS);
     setPage(1);
   };
 
@@ -275,7 +346,17 @@ function ContactsPage() {
 
   const handleExport = async () => {
     try {
-      const { recordsCount } = await exportContacts({ search: q, tags });
+      const { recordsCount } = await exportContacts({
+        search: q,
+        tags,
+        ...(statusFilter !== "all" && { status: statusFilter }),
+        ...(onlyMine && profile && { mineId: profile.id }),
+        ...(filters.origin !== "all" && { origin: filters.origin as LeadOrigin }),
+        ...(filters.segment !== "all" && { segment: filters.segment as CustomerSegment }),
+        ...(filters.uf !== "all" && { uf: filters.uf }),
+        ...(filters.owner !== "all" && { ownerId: filters.owner }),
+        ...(filters.area !== "all" && { outOfArea: filters.area === "out" }),
+      });
       toast.success(`${recordsCount} contato(s) exportado(s)`);
     } catch (e) {
       toast.error((e as Error)?.message ?? "Erro ao exportar contatos");
@@ -346,7 +427,7 @@ function ContactsPage() {
               )}
               Exportar CSV
             </Button>
-            <Button onClick={() => setOpenNew(true)}>
+            <Button onClick={() => setOpenNew(true)} disabled={!canEdit}>
               <Plus className="mr-1 h-4 w-4" /> Novo contato
             </Button>
           </div>
@@ -358,7 +439,7 @@ function ContactsPage() {
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" aria-hidden />
           <Input
             aria-label="Buscar contatos"
-            placeholder="Buscar por nome, telefone ou e-mail…"
+            placeholder="Buscar por nome, telefone, e-mail ou cidade…"
             className="pl-8"
             value={q}
             onChange={(e) => {
@@ -410,7 +491,7 @@ function ContactsPage() {
               setPage(1);
             }}
           >
-            <SelectTrigger className="h-9 w-[160px]">
+            <SelectTrigger className="h-9 w-[160px]" aria-label="Filtrar por situação">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -434,6 +515,46 @@ function ContactsPage() {
           />
           <span className="text-caption text-muted-foreground">Meus contatos</span>
         </label>
+        <div className="flex w-full flex-wrap items-center gap-2">
+          <FilterSelect
+            label="origem"
+            allLabel="Todas as origens"
+            value={filters.origin}
+            onChange={setFilter("origin")}
+            options={Object.entries(LEAD_ORIGIN_LABELS)}
+          />
+          <FilterSelect
+            label="segmento"
+            allLabel="Todos os segmentos"
+            value={filters.segment}
+            onChange={setFilter("segment")}
+            options={Object.entries(SEGMENT_LABELS)}
+          />
+          <FilterSelect
+            label="UF"
+            allLabel="Todas as UFs"
+            value={filters.uf}
+            onChange={setFilter("uf")}
+            options={ufs}
+          />
+          <FilterSelect
+            label="responsável"
+            allLabel="Todos os responsáveis"
+            value={filters.owner}
+            onChange={setFilter("owner")}
+            options={tenantProfiles.map((p): [string, string] => [p.id, p.name])}
+          />
+          <FilterSelect
+            label="área"
+            allLabel="Dentro e fora da área"
+            value={filters.area}
+            onChange={setFilter("area")}
+            options={[
+              ["in", "Só área atendida"],
+              ["out", "Só fora da área"],
+            ]}
+          />
+        </div>
       </div>
 
       <ContactBulkActionsBar
@@ -493,11 +614,12 @@ function ContactsPage() {
                     />
                   </TableHead>
                   <TableHead>Nome</TableHead>
-                  <TableHead>Telefone</TableHead>
-                  <TableHead>E-mail</TableHead>
-                  <TableHead>Etiquetas</TableHead>
+                  <TableHead>Telefone / e-mail</TableHead>
+                  <TableHead>Cidade / UF</TableHead>
+                  <TableHead>Segmento</TableHead>
+                  <TableHead className="text-right">Volume/mês</TableHead>
                   <TableHead>Origem</TableHead>
-                  <TableHead>Dono</TableHead>
+                  <TableHead>Responsável</TableHead>
                   <TableHead>Criado em</TableHead>
                   <TableHead className="w-20" />
                 </TableRow>
@@ -522,19 +644,37 @@ function ContactsPage() {
                         <InitialsAvatar name={c.name} variant="muted" size="sm" />
                         <span className="font-medium text-foreground">{c.name}</span>
                       </Link>
+                      {!!c.tags?.length && (
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {c.tags.map((t) => (
+                            <StatusBadge key={t} variant="neutral">
+                              {t}
+                            </StatusBadge>
+                          ))}
+                        </div>
+                      )}
                     </TableCell>
-                    <TableCell className="text-muted-foreground">{c.phone || "—"}</TableCell>
-                    <TableCell className="text-muted-foreground">{c.email || "—"}</TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap gap-1">
-                        {c.tags?.map((t) => (
-                          <StatusBadge key={t} variant="neutral">
-                            {t}
-                          </StatusBadge>
-                        ))}
+                    <TableCell className="text-muted-foreground">
+                      <div>{c.phone || "—"}</div>
+                      {c.email && <div className="text-caption">{c.email}</div>}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      <div>
+                        {[c.address_city, c.address_state].filter(Boolean).join(" / ") || "—"}
                       </div>
+                      {c.out_of_area && (
+                        <StatusBadge variant="destructive">Fora da área</StatusBadge>
+                      )}
                     </TableCell>
-                    <TableCell className="text-muted-foreground">{c.source || "—"}</TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {segmentLabel(c.segment) ?? "—"}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-right text-muted-foreground">
+                      {formatKg(c.monthly_volume_kg) ?? "—"}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {originLabel(c.lead_origin, c.source) ?? "—"}
+                    </TableCell>
                     <TableCell>
                       <div className="flex flex-col items-start gap-1">
                         <StatusBadge variant={c.status === "lead" ? "warning" : "success"}>

@@ -175,11 +175,34 @@ describe("página de contatos (/_app/contatos)", () => {
     await screen.findByText("Ana Souza");
     expect(screen.getByText("Bruno Lima")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("combobox"));
+    await user.click(screen.getByRole("combobox", { name: "Filtrar por situação" }));
     await user.click(await screen.findByRole("option", { name: "Lead" }));
 
     expect(screen.getByText("Ana Souza")).toBeInTheDocument();
     expect(screen.queryByText("Bruno Lima")).not.toBeInTheDocument();
+  });
+
+  it("filtra por origem e por fora da área, mostrando os nomes das listas", async () => {
+    mockContacts(
+      ok([
+        { ...CONTACTS[0], lead_origin: "eventos_chefs", address_state: "PR", out_of_area: true },
+        { ...CONTACTS[1], lead_origin: "trafego_pago_site", monthly_volume_kg: 1200 },
+      ]),
+    );
+    const user = userEvent.setup();
+    renderWithQueryClient(<ContactsPage />);
+
+    await screen.findByText("Ana Souza");
+    expect(screen.getByText("Tráfego pago / Site")).toBeInTheDocument();
+    expect(screen.getByText("1.200 kg")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("combobox", { name: "Filtrar por área" }));
+    await user.click(await screen.findByRole("option", { name: "Só fora da área" }));
+    expect(screen.queryByText("Bruno Lima")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("combobox", { name: "Filtrar por origem" }));
+    await user.click(await screen.findByRole("option", { name: "Tráfego pago / Site" }));
+    expect(screen.getByText("Nenhum contato encontrado")).toBeInTheDocument();
   });
 
   it("filtra por 'Meus contatos' (owner_id do usuário atual)", async () => {

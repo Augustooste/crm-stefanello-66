@@ -150,14 +150,14 @@ describe("useContactExport", () => {
     }
   });
 
-  it("sanitiza o filtro de busca (remove %, vírgula e parênteses) e aplica .or() nos 3 campos", async () => {
+  it("sanitiza o filtro de busca (remove %, vírgula e parênteses) e aplica .or() nos 4 campos", async () => {
     const { contactBuilders } = mockFrom([ok([makeContact()])]);
     const { result } = renderHook(() => useContactExport(), { wrapper });
 
     await result.current.exportContacts({ search: "Ana%,test(x)" });
 
     expect(contactBuilders[0].or).toHaveBeenCalledWith(
-      "name.ilike.%Anatestx%,phone.ilike.%Anatestx%,email.ilike.%Anatestx%",
+      "name.ilike.%Anatestx%,phone.ilike.%Anatestx%,email.ilike.%Anatestx%,address_city.ilike.%Anatestx%",
     );
   });
 
@@ -177,6 +177,19 @@ describe("useContactExport", () => {
     await result.current.exportContacts({ tags: ["VIP", "Frio"] });
 
     expect(contactBuilders[0].overlaps).toHaveBeenCalledWith("tags", ["VIP", "Frio"]);
+  });
+
+  it("aplica os filtros comerciais da tela na exportação", async () => {
+    const { contactBuilders } = mockFrom([ok([makeContact()])]);
+    const { result } = renderHook(() => useContactExport(), { wrapper });
+
+    await result.current.exportContacts({ uf: "RS", segment: "pizzaria", outOfArea: false });
+
+    expect(contactBuilders[0].eq.mock.calls).toEqual([
+      ["segment", "pizzaria"],
+      ["address_state", "RS"],
+      ["out_of_area", false],
+    ]);
   });
 
   it("sem tags no filtro não aplica .overlaps()", async () => {
@@ -209,8 +222,32 @@ describe("useContactExport", () => {
       "notas",
       "origem",
       "criado_em",
+      "cidade",
+      "uf",
+      "segmento",
+      "volume_kg_mes",
+      "fornecedor_atual",
+      "produtos_interesse",
+      "fora_da_area",
     ]);
-    expect(rows).toEqual([["Ana", "11999990000", "", "", "", "site", "2026-01-01T00:00:00.000Z"]]);
+    expect(rows).toEqual([
+      [
+        "Ana",
+        "11999990000",
+        "",
+        "",
+        "",
+        "site",
+        "2026-01-01T00:00:00.000Z",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "não",
+      ],
+    ]);
   });
 
   it("junta múltiplas etiquetas com '; ' na célula de etiquetas", async () => {

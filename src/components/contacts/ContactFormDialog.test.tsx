@@ -15,6 +15,12 @@ const usePluginActiveMock = vi.fn();
 
 vi.mock("@/lib/api/session", () => ({
   useCurrentProfile: () => useCurrentProfileMock(),
+  useTenantProfiles: () => ({
+    data: [
+      { id: "viviane", name: "Viviane", role: "agent" },
+      { id: "junior", name: "Júnior", role: "agent" },
+    ],
+  }),
 }));
 
 // Componente gateia o combobox de Empresa atrás do plugin "companies" --
@@ -44,7 +50,8 @@ function buildContact(overrides: Partial<ContactRow> = {}): ContactRow {
     name: "Maria Silva",
     phone: "(11) 98888-7777",
     email: "maria@example.com",
-    source: "Indicação",
+    source: "indicacao_prospeccao",
+    lead_origin: "indicacao_prospeccao",
     tags: ["Quente"],
     notes: "Cliente antiga",
     ai_paused: false,
@@ -78,6 +85,21 @@ function renderDialog(props: {
 async function selectOrigin(user: ReturnType<typeof userEvent.setup>, label: string) {
   await user.click(screen.getByRole("combobox", { name: "Origem" }));
   await user.click(await screen.findByRole("option", { name: label }));
+}
+
+async function choose(user: ReturnType<typeof userEvent.setup>, field: string, option: string) {
+  await user.click(screen.getByRole("combobox", { name: field }));
+  await user.click(await screen.findByRole("option", { name: option }));
+}
+
+async function fillRequired(user: ReturnType<typeof userEvent.setup>, uf = "RS") {
+  await selectOrigin(user, "Tráfego pago / Site");
+  await choose(user, "UF", uf);
+  await choose(user, "Segmento", "Pizzaria");
+  await user.type(screen.getByLabelText("Cidade *"), "Erechim");
+  await user.type(screen.getByLabelText("Volume estimado por mês (kg) *"), "120");
+  await user.type(screen.getByLabelText("Fornecedor atual *"), "Concorrente");
+  await user.click(screen.getByRole("checkbox", { name: "mussarela" }));
 }
 
 describe("ContactFormDialog", () => {
@@ -119,7 +141,7 @@ describe("ContactFormDialog", () => {
       expect(screen.getByLabelText("Nome *")).toHaveValue("");
       expect(screen.getByLabelText("Telefone")).toHaveValue("");
       expect(screen.getByLabelText("E-mail")).toHaveValue("");
-      expect(screen.getByRole("combobox", { name: "Origem" })).toHaveTextContent("Site");
+      expect(screen.getByRole("combobox", { name: "Origem" })).toHaveTextContent("Selecione…");
       expect(screen.getByRole("combobox", { name: "Empresa" })).toHaveTextContent("Sem empresa");
       expect(screen.getByRole("button", { name: "Criar contato" })).toBeInTheDocument();
     });
@@ -130,6 +152,7 @@ describe("ContactFormDialog", () => {
       renderDialog({ open: true, onOpenChange });
 
       await user.type(screen.getByLabelText("Nome *"), "Novo Contato");
+      await fillRequired(user);
       await user.click(screen.getByRole("button", { name: "Criar contato" }));
 
       await waitFor(() =>
@@ -138,7 +161,7 @@ describe("ContactFormDialog", () => {
             name: "Novo Contato",
             phone: null,
             email: null,
-            source: "Site",
+            source: "trafego_pago_site",
             notes: null,
             tags: [],
             company_id: null,
@@ -158,6 +181,7 @@ describe("ContactFormDialog", () => {
       await user.type(screen.getByLabelText("Telefone"), "(11) 90000-0000");
       await user.type(screen.getByLabelText("E-mail"), "novo@example.com");
       await user.type(screen.getByLabelText("Notas"), "Observações");
+      await fillRequired(user);
       await user.click(screen.getByRole("button", { name: "Criar contato" }));
 
       await waitFor(() =>
@@ -166,7 +190,7 @@ describe("ContactFormDialog", () => {
             name: "Novo Contato",
             phone: "(11) 90000-0000",
             email: "novo@example.com",
-            source: "Site",
+            source: "trafego_pago_site",
             notes: "Observações",
             tags: [],
             company_id: null,
@@ -187,7 +211,9 @@ describe("ContactFormDialog", () => {
       expect(screen.getByLabelText("Telefone")).toHaveValue("(11) 98888-7777");
       expect(screen.getByLabelText("E-mail")).toHaveValue("maria@example.com");
       expect(screen.getByLabelText("Notas")).toHaveValue("Cliente antiga");
-      expect(screen.getByRole("combobox", { name: "Origem" })).toHaveTextContent("Indicação");
+      expect(screen.getByRole("combobox", { name: "Origem" })).toHaveTextContent(
+        "Indicação / Prospecção",
+      );
       expect(screen.getByRole("button", { name: "Salvar" })).toBeInTheDocument();
 
       const checkbox = screen.getByRole("checkbox", { name: "Quente" });
@@ -208,7 +234,7 @@ describe("ContactFormDialog", () => {
             name: "Maria Silva",
             phone: "(11) 98888-7777",
             email: "maria@example.com",
-            source: "Indicação",
+            source: "indicacao_prospeccao",
             notes: "Cliente antiga",
             tags: ["Quente"],
             company_id: null,
@@ -292,6 +318,7 @@ describe("ContactFormDialog", () => {
       renderDialog({ open: true, onOpenChange: vi.fn() });
 
       await user.type(screen.getByLabelText("Nome *"), "Fulano");
+      await fillRequired(user);
       await user.click(screen.getByRole("button", { name: "Criar contato" }));
 
       await waitFor(() => expect(insertMock).toHaveBeenCalled());
@@ -306,6 +333,7 @@ describe("ContactFormDialog", () => {
 
       await user.type(screen.getByLabelText("Nome *"), "Fulano");
       await user.click(screen.getByRole("checkbox", { name: "VIP" }));
+      await fillRequired(user);
       await user.click(screen.getByRole("button", { name: "Criar contato" }));
 
       await waitFor(() =>
@@ -340,6 +368,7 @@ describe("ContactFormDialog", () => {
       );
       expect(screen.getByPlaceholderText("Adicionar etiqueta…")).toHaveValue("");
 
+      await fillRequired(user);
       await user.click(screen.getByRole("button", { name: "Criar contato" }));
 
       await waitFor(() =>
@@ -390,12 +419,152 @@ describe("ContactFormDialog", () => {
     renderDialog({ open: true, onOpenChange: vi.fn() });
 
     await user.type(screen.getByLabelText("Nome *"), "Fulano");
-    await selectOrigin(user, "WhatsApp");
+    await fillRequired(user);
+    await selectOrigin(user, "WhatsApp / Instagram");
     await user.click(screen.getByRole("button", { name: "Criar contato" }));
 
     await waitFor(() =>
-      expect(insertMock).toHaveBeenCalledWith(expect.objectContaining({ source: "WhatsApp" })),
+      expect(insertMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          source: "whatsapp_instagram",
+          lead_origin: "whatsapp_instagram",
+        }),
+      ),
     );
+  });
+
+  describe("regras comerciais", () => {
+    const comoGestor = () => {
+      useCurrentProfileMock.mockReturnValue({ data: { tenant_id: "tenant-1", role: "manager" } });
+      fromMock.mockImplementation(
+        asFromMock((table: string) => {
+          if (table === "contacts") return { update: updateMock, insert: insertMock };
+          if (table === "uf_routing_rules")
+            return createQueryBuilder(
+              ok([
+                { uf: "RS", owner_id: "viviane" },
+                { uf: "SC", owner_id: "junior" },
+              ]),
+            );
+          if (table === "service_route_cities")
+            return createQueryBuilder(ok([{ city: "Três Passos", uf: "RS" }]));
+          return createQueryBuilder(ok(null));
+        }),
+      );
+    };
+
+    it("bloqueia contato novo sem os campos obrigatórios", async () => {
+      const user = userEvent.setup();
+      comoGestor();
+      renderDialog({ open: true, onOpenChange: vi.fn() });
+      await user.type(screen.getByLabelText("Nome *"), "Fulano");
+      await user.click(screen.getByRole("button", { name: "Criar contato" }));
+
+      for (const msg of [
+        "Escolha a origem",
+        "Escolha o segmento",
+        "Cidade é obrigatória",
+        "Escolha a UF",
+        "Informe o volume estimado",
+        "Informe o fornecedor atual",
+        "Marque ao menos um produto",
+        "Escolha o responsável",
+      ])
+        expect(await screen.findByText(msg)).toBeInTheDocument();
+      expect(insertMock).not.toHaveBeenCalled();
+    });
+
+    it("sugere o responsável da UF e grava os dados comerciais", async () => {
+      const user = userEvent.setup();
+      comoGestor();
+      renderDialog({ open: true, onOpenChange: vi.fn() });
+      await user.type(screen.getByLabelText("Nome *"), "Fulano");
+      await fillRequired(user, "RS");
+      expect(screen.getByRole("combobox", { name: "Responsável" })).toHaveTextContent("Viviane");
+      await choose(user, "UF", "SC");
+      expect(screen.getByRole("combobox", { name: "Responsável" })).toHaveTextContent("Júnior");
+      await user.click(screen.getByRole("button", { name: "Criar contato" }));
+
+      await waitFor(() => expect(insertMock).toHaveBeenCalled());
+      const payload = insertMock.mock.calls[0][0];
+      expect(payload).toMatchObject({
+        owner_id: "junior",
+        segment: "pizzaria",
+        monthly_volume_kg: 120,
+        current_supplier: "Concorrente",
+        products_interest: ["mussarela"],
+        address_state: "SC",
+      });
+      expect(payload).not.toHaveProperty("out_of_area");
+    });
+
+    it("não troca o responsável escolhido à mão quando a UF muda", async () => {
+      const user = userEvent.setup();
+      comoGestor();
+      renderDialog({ open: true, onOpenChange: vi.fn() });
+      await choose(user, "UF", "RS");
+      await choose(user, "Responsável", "Júnior");
+      await choose(user, "UF", "PR");
+      expect(screen.getByRole("combobox", { name: "Responsável" })).toHaveTextContent("Júnior");
+    });
+
+    it("UF não atendida entra em Fora da área", async () => {
+      const user = userEvent.setup();
+      renderDialog({ open: true, onOpenChange: vi.fn() });
+      await user.type(screen.getByLabelText("Nome *"), "Fulano");
+      await fillRequired(user, "PR");
+      expect(screen.getByText(/PR não é atendido/)).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Criar contato" }));
+      await waitFor(() =>
+        expect(insertMock).toHaveBeenCalledWith(expect.objectContaining({ out_of_area: true })),
+      );
+    });
+
+    it("reconhece cidade na rota sem depender de acento", async () => {
+      const user = userEvent.setup();
+      comoGestor();
+      renderDialog({ open: true, onOpenChange: vi.fn() });
+      await choose(user, "UF", "RS");
+      await user.type(screen.getByLabelText("Cidade *"), "tres passos");
+      expect(await screen.findByText("Cidade na rota.")).toBeInTheDocument();
+    });
+
+    it("vendedor não envia responsável nem comissão", async () => {
+      const user = userEvent.setup();
+      renderDialog({ open: true, onOpenChange: vi.fn(), contact: buildContact() });
+      expect(screen.queryByText("Comissão")).not.toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Salvar" }));
+      await waitFor(() => expect(updateMock).toHaveBeenCalled());
+      expect(updateMock.mock.calls[0][0]).not.toHaveProperty("owner_id");
+      expect(updateMock.mock.calls[0][0]).not.toHaveProperty("portfolio_owner_id");
+    });
+
+    it("trocar o dono da carteira grava a data da transferência", async () => {
+      const user = userEvent.setup();
+      comoGestor();
+      const contact = buildContact({ owner_id: "viviane", portfolio_owner_id: "viviane" });
+      renderDialog({ open: true, onOpenChange: vi.fn(), contact });
+      await choose(user, "Dono da carteira", "Júnior");
+      await user.click(screen.getByRole("button", { name: "Salvar" }));
+      await waitFor(() =>
+        expect(updateMock).toHaveBeenCalledWith(
+          expect.objectContaining({
+            portfolio_owner_id: "junior",
+            portfolio_transferred_at: expect.any(String),
+          }),
+        ),
+      );
+    });
+
+    it("não deixa apagar um campo comercial já preenchido", async () => {
+      const user = userEvent.setup();
+      const contact = buildContact({ current_supplier: "Concorrente" });
+      renderDialog({ open: true, onOpenChange: vi.fn(), contact });
+      await user.clear(screen.getByLabelText("Fornecedor atual *"));
+      await user.click(screen.getByRole("button", { name: "Salvar" }));
+      expect(await screen.findByText("Informe o fornecedor atual")).toBeInTheDocument();
+      expect(updateMock).not.toHaveBeenCalled();
+    });
   });
 
   describe("erros", () => {
@@ -407,6 +576,7 @@ describe("ContactFormDialog", () => {
       renderDialog({ open: true, onOpenChange: vi.fn() });
 
       await user.type(screen.getByLabelText("Nome *"), "Fulano");
+      await fillRequired(user);
       await user.click(screen.getByRole("button", { name: "Criar contato" }));
 
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Falha no banco"));
@@ -423,6 +593,7 @@ describe("ContactFormDialog", () => {
       renderDialog({ open: true, onOpenChange: vi.fn() });
 
       await user.type(screen.getByLabelText("Nome *"), "Fulano");
+      await fillRequired(user);
       await user.click(screen.getByRole("button", { name: "Criar contato" }));
 
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Erro ao salvar"));
@@ -445,6 +616,7 @@ describe("ContactFormDialog", () => {
       renderDialog({ open: true, onOpenChange: vi.fn() });
 
       await user.type(screen.getByLabelText("Nome *"), "Fulano");
+      await fillRequired(user);
       await user.click(screen.getByRole("button", { name: "Criar contato" }));
 
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Sessão inválida"));
@@ -478,6 +650,7 @@ describe("ContactFormDialog", () => {
     renderDialog({ open: true, onOpenChange: vi.fn() });
 
     await user.type(screen.getByLabelText("Nome *"), "Fulano");
+    await fillRequired(user);
     await user.click(screen.getByRole("button", { name: "Criar contato" }));
 
     const pendingButton = await screen.findByRole("button", { name: "Salvando…" });
@@ -535,6 +708,7 @@ describe("ContactFormDialog", () => {
 
       expect(screen.getByRole("combobox", { name: "Empresa" })).toHaveTextContent("Acme Ltda");
 
+      await fillRequired(user);
       await user.click(screen.getByRole("button", { name: "Criar contato" }));
 
       await waitFor(() =>

@@ -49,9 +49,21 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { supabase } from "@/integrations/supabase/client";
-import { useCurrentProfile } from "@/lib/api/session";
+import { useCurrentProfile, useTenantProfiles } from "@/lib/api/session";
 import { usePluginActive } from "@/lib/api/plugins";
 import { cn } from "@/lib/utils";
+import {
+  CLIENT_ORIGIN_LABELS,
+  LEAD_ORIGIN_LABELS,
+  PRODUCT_OPTIONS,
+  SEGMENT_LABELS,
+  UF_OPTIONS,
+  isServedUf,
+  normalizeCity,
+  type ClientOrigin,
+  type CustomerSegment,
+  type LeadOrigin,
+} from "@/lib/stefanello-contact";
 import { CompanyFormDialog, type CompanyRow } from "@/components/companies/CompanyFormDialog";
 
 export type ContactRow = {
@@ -80,19 +92,29 @@ export type ContactRow = {
   linkedin?: string | null;
   description?: string | null;
   avatar_url?: string | null;
+  owner_id?: string | null;
+  lead_origin?: LeadOrigin | null;
+  segment?: CustomerSegment | null;
+  monthly_volume_kg?: number | null;
+  current_supplier?: string | null;
+  products_interest?: string[] | null;
+  client_origin?: ClientOrigin | null;
+  opened_by?: string | null;
+  portfolio_owner_id?: string | null;
+  follow_up_owner_id?: string | null;
+  portfolio_transferred_at?: string | null;
+  out_of_area?: boolean | null;
 };
 
 type CompanyOption = Pick<CompanyRow, "id" | "name">;
 type StatusOption = { slug: string; label: string; color: string };
 
-const origins = ["Site", "Indicação", "WhatsApp", "Instagram", "Evento", "Outro"] as const;
 const suggestedTags = ["Quente", "Frio", "Indicação", "Site", "VIP"];
 
-const schema = z.object({
+const baseSchema = z.object({
   name: z.string().min(1, "Nome é obrigatório"),
   phone: z.string().optional(),
   email: z.string().email("E-mail inválido").optional().or(z.literal("")),
-  source: z.string().optional(),
   notes: z.string().optional(),
   status: z.string().optional(),
   job_title: z.string().optional(),
@@ -107,8 +129,100 @@ const schema = z.object({
   instagram: z.string().optional(),
   linkedin: z.string().url("URL inválida").optional().or(z.literal("")),
   description: z.string().optional(),
+  owner_id: z.string(),
+  lead_origin: z.string(),
+  segment: z.string(),
+  monthly_volume_kg: z.string().regex(/^\d*$/, "Use só números inteiros"),
+  current_supplier: z.string(),
+  products_interest: z.array(z.string()),
+  client_origin: z.string(),
+  opened_by: z.string(),
+  portfolio_owner_id: z.string(),
+  follow_up_owner_id: z.string(),
+  portfolio_transferred_at: z.string(),
 });
-type FormValues = z.infer<typeof schema>;
+type FormValues = z.infer<typeof baseSchema>;
+
+const REQUIRED_FIELDS = {
+  lead_origin: "Escolha a origem",
+  segment: "Escolha o segmento",
+  address_city: "Cidade é obrigatória",
+  address_state: "Escolha a UF",
+  monthly_volume_kg: "Informe o volume estimado",
+  current_supplier: "Informe o fornecedor atual",
+  products_interest: "Marque ao menos um produto",
+  owner_id: "Escolha o responsável",
+} as const;
+
+const isBlank = (v: unknown) =>
+  v == null || (typeof v === "string" && !v.trim()) || (Array.isArray(v) && v.length === 0);
+
+/**
+ * Contato novo exige todos os campos comerciais. Na edição, um campo que já
+ * estava vazio (lead vindo do WhatsApp ou de CSV) não trava o salvamento, mas
+ * um campo preenchido não pode ser apagado.
+ */
+const buildSchema = (contact: ContactRow | undefined, canAssign: boolean) =>
+  baseSchema.superRefine((values, ctx) => {
+    for (const [field, message] of Object.entries(REQUIRED_FIELDS)) {
+      const key = field as keyof typeof REQUIRED_FIELDS;
+      if (key === "owner_id" && !canAssign) continue;
+      if (!isBlank(values[key]) || (contact && isBlank(contact[key]))) continue;
+      ctx.addIssue({ code: "custom", path: [key], message });
+    }
+  });
+
+const toDateInput = (iso: string | null | undefined) => {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+const NONE = "__none__";
+
+function SelectField({
+  label,
+  value,
+  onChange,
+  options,
+  error,
+  placeholder = "Selecione…",
+  allowNone = false,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  options: { value: string; label: string }[];
+  error?: string;
+  placeholder?: string;
+  allowNone?: boolean;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <Label>{label}</Label>
+      <Select
+        value={value || (allowNone ? NONE : "")}
+        onValueChange={(v) => onChange(v === NONE ? "" : v)}
+      >
+        <SelectTrigger aria-label={label.replace(" *", "")} aria-invalid={!!error}>
+          <SelectValue placeholder={placeholder} />
+        </SelectTrigger>
+        <SelectContent>
+          {allowNone && <SelectItem value={NONE}>Ninguém</SelectItem>}
+          {options.map((o) => (
+            <SelectItem key={o.value} value={o.value}>
+              {o.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {error && <p className="text-caption text-destructive">{error}</p>}
+    </div>
+  );
+}
+
+const toOptions = (labels: Record<string, string>) =>
+  Object.entries(labels).map(([value, label]) => ({ value, label }));
 
 export function ContactFormDialog({
   open,
@@ -120,6 +234,9 @@ export function ContactFormDialog({
   contact?: ContactRow;
 }) {
   const { data: profile } = useCurrentProfile();
+  const { data: tenantProfiles = [] } = useTenantProfiles();
+  // Vendedor não escolhe responsável nem mexe na comissão: o lead que ele cria fica com ele.
+  const canAssign = profile?.role === "admin" || profile?.role === "manager";
   const qc = useQueryClient();
   const companiesActive = usePluginActive("companies");
   const [tags, setTags] = useState<string[]>(contact?.tags ?? []);
@@ -169,11 +286,35 @@ export function ContactFormDialog({
   });
   const statuses = statusesQuery.data ?? [];
 
+  const routeCitiesQuery = useQuery({
+    queryKey: ["route-cities", profile?.tenant_id],
+    enabled: !!profile && open,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("service_route_cities")
+        .select("city, uf")
+        .eq("active", true)
+        .order("city");
+      if (error) throw error;
+      return (data ?? []) as { city: string; uf: string }[];
+    },
+  });
+  const routeCities = routeCitiesQuery.data ?? [];
+
+  const routingQuery = useQuery({
+    queryKey: ["uf-routing", profile?.tenant_id],
+    enabled: !!profile && open,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("uf_routing_rules").select("uf, owner_id");
+      if (error) throw error;
+      return (data ?? []) as { uf: string; owner_id: string | null }[];
+    },
+  });
+
   const emptyDefaults: FormValues = {
     name: "",
     phone: "",
     email: "",
-    source: "Site",
     notes: "",
     status: "lead",
     job_title: "",
@@ -188,20 +329,30 @@ export function ContactFormDialog({
     instagram: "",
     linkedin: "",
     description: "",
+    owner_id: "",
+    lead_origin: "",
+    segment: "",
+    monthly_volume_kg: "",
+    current_supplier: "",
+    products_interest: [],
+    client_origin: "",
+    opened_by: "",
+    portfolio_owner_id: "",
+    follow_up_owner_id: "",
+    portfolio_transferred_at: "",
   };
   const buildDefaults = (c?: ContactRow): FormValues => ({
     ...emptyDefaults,
     name: c?.name ?? "",
     phone: c?.phone ?? "",
     email: c?.email ?? "",
-    source: c?.source ?? "Site",
     notes: c?.notes ?? "",
     status: c?.status ?? "lead",
     job_title: c?.job_title ?? "",
     department: c?.department ?? "",
     address_street: c?.address_street ?? "",
     address_city: c?.address_city ?? "",
-    address_state: c?.address_state ?? "",
+    address_state: c?.address_state?.trim().toUpperCase() ?? "",
     address_zip: c?.address_zip ?? "",
     address_country: c?.address_country ?? "",
     birthday: c?.birthday ?? "",
@@ -209,6 +360,17 @@ export function ContactFormDialog({
     instagram: c?.instagram ?? "",
     linkedin: c?.linkedin ?? "",
     description: c?.description ?? "",
+    owner_id: c?.owner_id ?? "",
+    lead_origin: c?.lead_origin ?? "",
+    segment: c?.segment ?? "",
+    monthly_volume_kg: c?.monthly_volume_kg?.toString() ?? "",
+    current_supplier: c?.current_supplier ?? "",
+    products_interest: c?.products_interest ?? [],
+    client_origin: c?.client_origin ?? "",
+    opened_by: c?.opened_by ?? "",
+    portfolio_owner_id: c?.portfolio_owner_id ?? "",
+    follow_up_owner_id: c?.follow_up_owner_id ?? "",
+    portfolio_transferred_at: toDateInput(c?.portfolio_transferred_at),
   });
 
   const {
@@ -217,9 +379,9 @@ export function ContactFormDialog({
     reset,
     setValue,
     watch,
-    formState: { errors },
+    formState: { errors, isSubmitted },
   } = useForm<FormValues>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(buildSchema(contact, canAssign)),
     defaultValues: buildDefaults(contact),
   });
 
@@ -255,7 +417,6 @@ export function ContactFormDialog({
         name: data.name,
         phone: data.phone || null,
         email: data.email || null,
-        source: data.source || null,
         notes: data.notes || null,
         tags,
         company_id: companyId,
@@ -272,16 +433,61 @@ export function ContactFormDialog({
         instagram: data.instagram || null,
         linkedin: data.linkedin || null,
         description: data.description || null,
+        lead_origin: (data.lead_origin || null) as LeadOrigin | null,
+        // `source` acompanha a origem do funil; texto antigo só fica se não houver origem.
+        source: data.lead_origin || contact?.source || null,
+        segment: (data.segment || null) as CustomerSegment | null,
+        monthly_volume_kg: data.monthly_volume_kg ? Number(data.monthly_volume_kg) : null,
+        current_supplier: data.current_supplier.trim() || null,
+        products_interest: data.products_interest,
+        ...(canAssign ? { owner_id: data.owner_id || null } : {}),
+      };
+      const uf = data.address_state ?? "";
+
+      // Comissão só na edição: na criação o banco define quem abriu e a origem do cliente.
+      const ownerChanged = data.portfolio_owner_id !== (contact?.portfolio_owner_id ?? "");
+      const dateChanged =
+        data.portfolio_transferred_at !== toDateInput(contact?.portfolio_transferred_at);
+      const commission = {
+        client_origin: (data.client_origin || null) as ClientOrigin | null,
+        opened_by: data.opened_by || null,
+        portfolio_owner_id: data.portfolio_owner_id || null,
+        follow_up_owner_id: data.follow_up_owner_id || null,
+        ...(dateChanged
+          ? {
+              portfolio_transferred_at: data.portfolio_transferred_at
+                ? new Date(`${data.portfolio_transferred_at}T12:00:00`).toISOString()
+                : null,
+            }
+          : ownerChanged && contact?.portfolio_owner_id
+            ? { portfolio_transferred_at: new Date().toISOString() }
+            : {}),
       };
 
       let contactId = contact?.id ?? null;
       if (editing && contact) {
-        const { error } = await supabase.from("contacts").update(payload).eq("id", contact.id);
+        const { error } = await supabase
+          .from("contacts")
+          .update({
+            ...payload,
+            ...(canAssign ? commission : {}),
+            // UF corrigida para RS/SC tira o contato de "Fora da área".
+            ...(contact.out_of_area && isServedUf(uf) && uf !== contact.address_state
+              ? { out_of_area: false, out_of_area_at: null }
+              : {}),
+          })
+          .eq("id", contact.id);
         if (error) throw error;
       } else {
         const { data: inserted, error } = await supabase
           .from("contacts")
-          .insert({ ...payload, tenant_id: profile.tenant_id })
+          .insert({
+            ...payload,
+            tenant_id: profile.tenant_id,
+            ...(isServedUf(uf)
+              ? {}
+              : { out_of_area: true, out_of_area_at: new Date().toISOString() }),
+          })
           .select("id")
           .single();
         if (error) throw error;
@@ -326,7 +532,35 @@ export function ContactFormDialog({
     onError: (e: Error) => toast.error(e.message ?? "Erro ao salvar"),
   });
 
-  const source = watch("source");
+  const uf = watch("address_state") ?? "";
+  const city = watch("address_city") ?? "";
+  const products = watch("products_interest");
+  const ownerId = watch("owner_id");
+  const memberOptions = tenantProfiles.map((p) => ({ value: p.id, label: p.name }));
+  const productOptions = Array.from(
+    new Set<string>([...PRODUCT_OPTIONS, ...(contact?.products_interest ?? [])]),
+  );
+  // Valor antigo digitado à mão ("Rio Grande do Sul") continua visível em vez de sumir.
+  const ufOptions = Array.from(
+    new Set([
+      ...UF_OPTIONS,
+      ...(contact?.address_state ? [buildDefaults(contact).address_state!] : []),
+    ]),
+  ).map((v) => ({ value: v, label: v }));
+  const cityOnRoute = routeCities.some(
+    (c) => c.uf === uf && normalizeCity(c.city) === normalizeCity(city),
+  );
+  const setField = (field: keyof FormValues, value: string | string[]) =>
+    setValue(field, value as never, { shouldDirty: true, shouldValidate: isSubmitted });
+  const changeUf = (next: string) => {
+    const routedOwner = (code: string) =>
+      routingQuery.data?.find((r) => r.uf === code)?.owner_id ?? "";
+    setField("address_state", next);
+    // Sugere o responsável da UF sem passar por cima de uma escolha manual.
+    if (!editing && canAssign && (!ownerId || ownerId === routedOwner(uf))) {
+      setField("owner_id", routedOwner(next));
+    }
+  };
   const statusValue = watch("status");
 
   const addCustomTag = () => {
@@ -418,21 +652,13 @@ export function ContactFormDialog({
             </div>
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label>Origem</Label>
-              <Select value={source} onValueChange={(v) => setValue("source", v)}>
-                <SelectTrigger aria-label="Origem">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {origins.map((o) => (
-                    <SelectItem key={o} value={o}>
-                      {o}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            <SelectField
+              label="Origem *"
+              value={watch("lead_origin")}
+              onChange={(v) => setField("lead_origin", v)}
+              options={toOptions(LEAD_ORIGIN_LABELS)}
+              error={errors.lead_origin?.message}
+            />
             <div className="space-y-1.5">
               <Label>Situação</Label>
               <Select value={statusValue ?? "lead"} onValueChange={(v) => setValue("status", v)}>
@@ -455,6 +681,177 @@ export function ContactFormDialog({
               </Select>
             </div>
           </div>
+
+          <div className="space-y-4 rounded-md border border-border p-3">
+            <div className="text-caption font-medium text-muted-foreground">Dados comerciais</div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_8rem]">
+              <div className="space-y-1.5">
+                <Label htmlFor="address_city">Cidade *</Label>
+                <Input
+                  id="address_city"
+                  list="route-cities"
+                  autoComplete="off"
+                  {...register("address_city")}
+                  aria-invalid={!!errors.address_city}
+                />
+                <datalist id="route-cities">
+                  {routeCities
+                    .filter((c) => !uf || c.uf === uf)
+                    .map((c) => (
+                      <option key={`${c.uf}-${c.city}`} value={c.city} />
+                    ))}
+                </datalist>
+                {errors.address_city && (
+                  <p className="text-caption text-destructive">{errors.address_city.message}</p>
+                )}
+              </div>
+              <SelectField
+                label="UF *"
+                value={uf}
+                onChange={changeUf}
+                options={ufOptions}
+                error={errors.address_state?.message}
+                placeholder="UF"
+              />
+            </div>
+            {uf && !isServedUf(uf) ? (
+              <p className="text-caption text-destructive">
+                {uf} não é atendido: o contato entra em Fora da área.
+              </p>
+            ) : uf && city.trim() && routeCitiesQuery.isSuccess ? (
+              <p className="text-caption text-muted-foreground">
+                {cityOnRoute ? "Cidade na rota." : "Cidade sem rota cadastrada."}
+              </p>
+            ) : null}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <SelectField
+                label="Segmento *"
+                value={watch("segment")}
+                onChange={(v) => setField("segment", v)}
+                options={toOptions(SEGMENT_LABELS)}
+                error={errors.segment?.message}
+              />
+              <div className="space-y-1.5">
+                <Label htmlFor="monthly_volume_kg">Volume estimado por mês (kg) *</Label>
+                <Input
+                  id="monthly_volume_kg"
+                  inputMode="numeric"
+                  {...register("monthly_volume_kg")}
+                  aria-invalid={!!errors.monthly_volume_kg}
+                />
+                {errors.monthly_volume_kg && (
+                  <p className="text-caption text-destructive">
+                    {errors.monthly_volume_kg.message}
+                  </p>
+                )}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="current_supplier">Fornecedor atual *</Label>
+                <Input
+                  id="current_supplier"
+                  {...register("current_supplier")}
+                  placeholder="Se não souber, escreva Não informado"
+                  aria-invalid={!!errors.current_supplier}
+                />
+                {errors.current_supplier && (
+                  <p className="text-caption text-destructive">{errors.current_supplier.message}</p>
+                )}
+              </div>
+              {canAssign ? (
+                <SelectField
+                  label="Responsável *"
+                  value={ownerId}
+                  onChange={(v) => setField("owner_id", v)}
+                  options={memberOptions}
+                  error={errors.owner_id?.message}
+                />
+              ) : (
+                <div className="space-y-1.5">
+                  <Label>Responsável</Label>
+                  <p className="py-2 text-body text-foreground">
+                    {editing
+                      ? (tenantProfiles.find((p) => p.id === contact?.owner_id)?.name ?? "—")
+                      : (profile?.name ?? "Você")}
+                  </p>
+                </div>
+              )}
+            </div>
+            {canAssign && !editing && (
+              <p className="text-caption text-muted-foreground">
+                Em RS e SC, o responsável vem da regra da UF. Ao abrir um negócio em Lead novo, essa
+                regra vale de novo, mesmo que você escolha outra pessoa aqui.
+              </p>
+            )}
+            <fieldset className="space-y-1.5">
+              <legend className="text-body font-medium">Produtos de interesse *</legend>
+              <div className="flex flex-wrap gap-3">
+                {productOptions.map((p) => (
+                  <label key={p} className="flex cursor-pointer items-center gap-2 text-body">
+                    <Checkbox
+                      checked={products.includes(p)}
+                      onCheckedChange={(v) =>
+                        setField(
+                          "products_interest",
+                          v ? [...products, p] : products.filter((x) => x !== p),
+                        )
+                      }
+                    />
+                    <span className="first-letter:uppercase">{p}</span>
+                  </label>
+                ))}
+              </div>
+              {errors.products_interest && (
+                <p className="text-caption text-destructive">{errors.products_interest.message}</p>
+              )}
+            </fieldset>
+          </div>
+
+          {editing && canAssign && (
+            <div className="space-y-4 rounded-md border border-border p-3">
+              <div className="text-caption font-medium text-muted-foreground">Comissão</div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <SelectField
+                  label="Origem do cliente"
+                  value={watch("client_origin")}
+                  onChange={(v) => setField("client_origin", v)}
+                  options={toOptions(CLIENT_ORIGIN_LABELS)}
+                />
+                <SelectField
+                  label="Quem abriu"
+                  value={watch("opened_by")}
+                  onChange={(v) => setField("opened_by", v)}
+                  options={memberOptions}
+                  allowNone
+                />
+                <SelectField
+                  label="Dono da carteira"
+                  value={watch("portfolio_owner_id")}
+                  onChange={(v) => setField("portfolio_owner_id", v)}
+                  options={memberOptions}
+                  allowNone
+                />
+                <SelectField
+                  label="Acompanhamento"
+                  value={watch("follow_up_owner_id")}
+                  onChange={(v) => setField("follow_up_owner_id", v)}
+                  options={memberOptions}
+                  allowNone
+                />
+                <div className="space-y-1.5">
+                  <Label htmlFor="portfolio_transferred_at">Data da transferência</Label>
+                  <Input
+                    id="portfolio_transferred_at"
+                    type="date"
+                    {...register("portfolio_transferred_at")}
+                  />
+                </div>
+              </div>
+              <p className="text-caption text-muted-foreground">
+                Ao trocar o dono da carteira sem mudar a data, a transferência fica com a data de
+                hoje.
+              </p>
+            </div>
+          )}
           {companiesActive && (
             <div className="space-y-1.5">
               <Label htmlFor="company-combobox-trigger">Empresa</Label>
@@ -545,90 +942,96 @@ export function ContactFormDialog({
             </div>
           )}
 
-          {/* Cargo & departamento */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="job_title">Cargo</Label>
-              <Input
-                id="job_title"
-                {...register("job_title")}
-                placeholder="Ex: Diretor Comercial"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="department">Departamento</Label>
-              <Input id="department" {...register("department")} placeholder="Ex: Vendas" />
-            </div>
-          </div>
-
-          {/* Aniversário + site */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="birthday">Aniversário</Label>
-              <Input id="birthday" type="date" {...register("birthday")} />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="website">Site</Label>
-              <Input
-                id="website"
-                type="url"
-                {...register("website")}
-                placeholder="https://…"
-                aria-invalid={!!errors.website}
-              />
-              {errors.website && (
-                <p className="text-caption text-destructive">{errors.website.message}</p>
-              )}
-            </div>
-          </div>
-
-          {/* Redes sociais */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="instagram">Instagram</Label>
-              <Input id="instagram" {...register("instagram")} placeholder="@usuario" />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="linkedin">LinkedIn</Label>
-              <Input
-                id="linkedin"
-                type="url"
-                {...register("linkedin")}
-                placeholder="https://linkedin.com/in/…"
-                aria-invalid={!!errors.linkedin}
-              />
-              {errors.linkedin && (
-                <p className="text-caption text-destructive">{errors.linkedin.message}</p>
-              )}
-            </div>
-          </div>
-
-          {/* Endereço */}
-          <div className="space-y-3 rounded-md border border-border p-3">
-            <div className="text-caption font-medium text-muted-foreground">Endereço</div>
-            <div className="space-y-1.5">
-              <Label htmlFor="address_street">Rua / número</Label>
-              <Input id="address_street" {...register("address_street")} />
-            </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="address_city">Cidade</Label>
-                <Input id="address_city" {...register("address_city")} />
+          <details
+            className="rounded-md border border-border p-3"
+            open={!!errors.website || !!errors.linkedin || undefined}
+          >
+            <summary className="cursor-pointer text-body font-medium">
+              Mais informações (cargo, redes, endereço)
+            </summary>
+            <div className="mt-4 space-y-4">
+              {/* Cargo & departamento */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="job_title">Cargo</Label>
+                  <Input
+                    id="job_title"
+                    {...register("job_title")}
+                    placeholder="Ex: Diretor Comercial"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="department">Departamento</Label>
+                  <Input id="department" {...register("department")} placeholder="Ex: Vendas" />
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="address_state">Estado</Label>
-                <Input id="address_state" {...register("address_state")} />
+
+              {/* Aniversário + site */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="birthday">Aniversário</Label>
+                  <Input id="birthday" type="date" {...register("birthday")} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="website">Site</Label>
+                  <Input
+                    id="website"
+                    type="url"
+                    {...register("website")}
+                    placeholder="https://…"
+                    aria-invalid={!!errors.website}
+                  />
+                  {errors.website && (
+                    <p className="text-caption text-destructive">{errors.website.message}</p>
+                  )}
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="address_zip">CEP</Label>
-                <Input id="address_zip" {...register("address_zip")} />
+
+              {/* Redes sociais */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="instagram">Instagram</Label>
+                  <Input id="instagram" {...register("instagram")} placeholder="@usuario" />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="linkedin">LinkedIn</Label>
+                  <Input
+                    id="linkedin"
+                    type="url"
+                    {...register("linkedin")}
+                    placeholder="https://linkedin.com/in/…"
+                    aria-invalid={!!errors.linkedin}
+                  />
+                  {errors.linkedin && (
+                    <p className="text-caption text-destructive">{errors.linkedin.message}</p>
+                  )}
+                </div>
+              </div>
+
+              {/* Endereço */}
+              <div className="space-y-3 rounded-md border border-border p-3">
+                <div className="text-caption font-medium text-muted-foreground">Endereço</div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="address_street">Rua / número</Label>
+                  <Input id="address_street" {...register("address_street")} />
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="address_zip">CEP</Label>
+                    <Input id="address_zip" {...register("address_zip")} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="address_country">País</Label>
+                    <Input
+                      id="address_country"
+                      {...register("address_country")}
+                      placeholder="Brasil"
+                    />
+                  </div>
+                </div>
               </div>
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="address_country">País</Label>
-              <Input id="address_country" {...register("address_country")} placeholder="Brasil" />
-            </div>
-          </div>
+          </details>
 
           {/* Descrição livre */}
           <div className="space-y-1.5">
