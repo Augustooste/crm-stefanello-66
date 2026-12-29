@@ -11,6 +11,8 @@ ALTER TABLE public.contacts
   ADD COLUMN IF NOT EXISTS erp_code text,
   -- NULL = ainda sem compra; 0 = não rechamar; N = a cada N dias.
   ADD COLUMN IF NOT EXISTS recurrence_days smallint CHECK (recurrence_days BETWEEN 0 AND 365),
+  -- Dia da semana em que o cliente faz pedido (1 = segunda ... 5 = sexta).
+  ADD COLUMN IF NOT EXISTS order_weekday smallint CHECK (order_weekday BETWEEN 1 AND 5),
   ADD COLUMN IF NOT EXISTS next_call_at date;
 CREATE INDEX IF NOT EXISTS contacts_next_call ON public.contacts (tenant_id, next_call_at) WHERE next_call_at IS NOT NULL AND deleted_at IS NULL;
 -- Chaves da futura carga do Cigam.
@@ -139,6 +141,13 @@ DROP TRIGGER IF EXISTS stef_handoff_after ON public.lead_handoffs;
 CREATE TRIGGER stef_handoff_after AFTER INSERT ON public.lead_handoffs
   FOR EACH ROW EXECUTE FUNCTION private.stef_handoff_after();
 
+-- Próximo contato pelo ciclo; com dia de pedido, recua para esse dia sem voltar à data base.
+CREATE OR REPLACE FUNCTION private.stef_next_call(p_base date, p_days int, p_weekday int) RETURNS date
+LANGUAGE sql IMMUTABLE AS $$
+  select case when p_weekday is null then d
+    when d - w > p_base then d - w else d - w + 7 end
+  from (select p_base + p_days as d, (extract(isodow from p_base + p_days)::int - p_weekday + 7) % 7 as w) x $$;
+
 -- Pedido: coloca o cliente na recorrência e registra o 2º pedido no pós-venda.
 CREATE OR REPLACE FUNCTION private.stef_customer_order_after() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, private AS $$
@@ -151,7 +160,7 @@ begin
     next_call_at = case
       when c.recurrence_days = 0 then null
       when new.ordered_at < v_last then c.next_call_at
-      else new.ordered_at + coalesce(c.recurrence_days, v_default, 7)::int end
+      else private.stef_next_call(new.ordered_at, coalesce(c.recurrence_days, v_default, 7), c.order_weekday) end
   where c.id = new.contact_id;
 
   select ordered_at into v_second from public.customer_orders where contact_id = new.contact_id order by ordered_at, created_at, id offset 1 limit 1;
@@ -174,6 +183,11 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, private AS $$
 begin
   if new.contact_id is null or new.first_order_at is null or coalesce(new.first_order_value, 0) <= 0
      or not exists (select 1 from public.boards where id = new.board_id and board_key = 'main') then return null; end if;
+  -- O mesmo pedido já lançado à mão é aproveitado, para não contar duas vezes.
+  update public.customer_orders set source = 'funil', source_deal_id = new.id
+  where id = (select o.id from public.customer_orders o where o.contact_id = new.contact_id and o.source = 'manual'
+      and o.ordered_at = (new.first_order_at at time zone 'America/Sao_Paulo')::date and o.value = new.first_order_value limit 1)
+    and not exists (select 1 from public.customer_orders where source_deal_id = new.id);
   insert into public.customer_orders (tenant_id, contact_id, ordered_at, value, source, source_deal_id, created_by)
   values (new.tenant_id, new.contact_id, (new.first_order_at at time zone 'America/Sao_Paulo')::date, new.first_order_value, 'funil', new.id, new.owner_id)
   on conflict (source_deal_id) where source_deal_id is not null
@@ -191,7 +205,7 @@ begin
   update public.customer_orders set contact_id = new.merged_into_id where contact_id = new.id;
   update public.lead_handoffs set contact_id = new.merged_into_id where contact_id = new.id;
   update public.contacts k set
-    cnpj = coalesce(k.cnpj, new.cnpj), erp_code = coalesce(k.erp_code, new.erp_code),
+    order_weekday = coalesce(k.order_weekday, new.order_weekday), cnpj = coalesce(k.cnpj, new.cnpj), erp_code = coalesce(k.erp_code, new.erp_code),
     recurrence_days = coalesce(k.recurrence_days, new.recurrence_days),
     next_call_at = case when k.recurrence_days = 0 then null else coalesce(k.next_call_at, new.next_call_at) end
   where k.id = new.merged_into_id;
@@ -202,24 +216,36 @@ CREATE TRIGGER zz_stef_contact_merged AFTER UPDATE OF merged_into_id ON public.c
   FOR EACH ROW WHEN (new.merged_into_id IS NOT NULL AND old.merged_into_id IS DISTINCT FROM new.merged_into_id)
   EXECUTE FUNCTION private.stef_contact_merged();
 
--- 6. Registrar o contato da recompra (nota + pedido opcional + próxima data) --------
+-- 6. Registrar atendimento: nota, pedido opcional, próxima data e avanço do lead novo --
+-- SECURITY DEFINER porque authenticated não tem acesso ao schema private; por isso checa o acesso aqui.
 CREATE OR REPLACE FUNCTION public.register_customer_call(
   p_contact_id uuid, p_result text, p_note text DEFAULT NULL, p_next_call date DEFAULT NULL, p_order_value numeric DEFAULT NULL)
-RETURNS void LANGUAGE plpgsql SECURITY INVOKER SET search_path = public, private AS $$
-declare v_tenant uuid; v_today date := (now() at time zone 'America/Sao_Paulo')::date;
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, private AS $$
+declare v_tenant uuid := private.get_active_tenant_id(); v_uid uuid := auth.uid(); v_deal record; v_stage uuid;
+  v_today date := (now() at time zone 'America/Sao_Paulo')::date;
 begin
-  if private.stef_current_role() not in ('admin', 'manager', 'agent') then raise exception 'Você não pode registrar contato com cliente.'; end if;
+  if v_uid is null or coalesce(private.stef_current_role(), '') not in ('admin', 'manager', 'agent') then raise exception 'Você não pode registrar atendimento.'; end if;
+  if not coalesce(private.stef_can_read_contact(v_tenant, p_contact_id), false) then raise exception 'Contato não encontrado ou sem acesso.'; end if;
   if coalesce(btrim(p_result), '') = '' then raise exception 'Informe o resultado do contato.'; end if;
   if p_next_call < v_today then raise exception 'O próximo contato não pode ficar no passado.'; end if;
-  select tenant_id into v_tenant from public.contacts where id = p_contact_id;
-  if not found then raise exception 'Contato não encontrado ou sem acesso.'; end if;
   if p_order_value is not null then
-    insert into public.customer_orders (tenant_id, contact_id, ordered_at, value) values (v_tenant, p_contact_id, v_today, p_order_value);
+    insert into public.customer_orders (tenant_id, contact_id, ordered_at, value, created_by) values (v_tenant, p_contact_id, v_today, p_order_value, v_uid);
   end if;
   insert into public.contact_notes (tenant_id, contact_id, content, created_by)
-  values (v_tenant, p_contact_id, 'Recompra: ' || btrim(p_result) || coalesce('. ' || nullif(btrim(p_note), ''), ''), auth.uid());
+  values (v_tenant, p_contact_id, 'Contato: ' || btrim(p_result) || coalesce('. ' || nullif(btrim(p_note), ''), ''), v_uid);
   update public.contacts set next_call_at = p_next_call where id = p_contact_id;
-  if not found then raise exception 'Contato não encontrado ou sem acesso.'; end if;
+
+  for v_deal in select d.id, s.stage_key from public.deals d join public.board_stages s on s.id = d.stage_id join public.boards b on b.id = d.board_id
+    where d.contact_id = p_contact_id and d.tenant_id = v_tenant and d.status = 'open' and b.board_key = 'main' and s.stage_key in ('lead_novo', 'em_contato')
+  loop
+    if v_deal.stage_key = 'lead_novo' then
+      v_stage := private.stef_stage_id(v_tenant, 'main', 'em_contato');
+      if v_stage is not null then perform private.stef_move_deal(v_deal.id, v_stage, 'Primeiro contato registrado'); end if;
+    end if;
+    if p_result = 'Não atendeu' then
+      update public.deals set contact_attempts = coalesce(contact_attempts, 0) + 1 where id = v_deal.id;
+    end if;
+  end loop;
 end $$;
 REVOKE ALL ON FUNCTION public.register_customer_call(uuid, text, text, date, numeric) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.register_customer_call(uuid, text, text, date, numeric) TO authenticated, service_role;

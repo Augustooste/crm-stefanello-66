@@ -224,7 +224,7 @@ function ContactDetail() {
       const { data, error } = await supabase
         .from("contacts")
         .select(
-          "id, tenant_id, name, phone, email, source, tags, notes, ai_paused, created_at, deleted_at, merged_into_id, ai_memory, company_id, status, job_title, department, address_street, address_city, address_state, address_zip, address_country, birthday, website, instagram, linkedin, description, avatar_url, owner_id, lead_origin, segment, monthly_volume_kg, current_supplier, products_interest, client_origin, opened_by, portfolio_owner_id, follow_up_owner_id, portfolio_transferred_at, out_of_area, region_id, cnpj, erp_code, recurrence_days, next_call_at",
+          "id, tenant_id, name, phone, email, source, tags, notes, ai_paused, created_at, deleted_at, merged_into_id, ai_memory, company_id, status, job_title, department, address_street, address_city, address_state, address_zip, address_country, birthday, website, instagram, linkedin, description, avatar_url, owner_id, lead_origin, segment, monthly_volume_kg, current_supplier, products_interest, client_origin, opened_by, portfolio_owner_id, follow_up_owner_id, portfolio_transferred_at, out_of_area, region_id, cnpj, erp_code, recurrence_days, order_weekday, next_call_at",
         )
         .eq("id", id)
         .maybeSingle();
@@ -869,6 +869,10 @@ function ContactDetail() {
           </Card>
           <ContactPurchasesCard
             contact={contact}
+            isLead={
+              contact.recurrence_days == null &&
+              !(dealsQuery.data ?? []).some((d) => d.status === "won")
+            }
             readOnly={isReadOnly || profile?.role === "finance"}
           />
           <ContactHandoffCard

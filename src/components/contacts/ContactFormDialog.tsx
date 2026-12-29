@@ -97,6 +97,7 @@ export type ContactRow = {
   erp_code?: string | null;
   recurrence_days?: number | null;
   next_call_at?: string | null;
+  order_weekday?: number | null;
   lead_origin?: LeadOrigin | null;
   segment?: CustomerSegment | null;
   monthly_volume_kg?: number | null;

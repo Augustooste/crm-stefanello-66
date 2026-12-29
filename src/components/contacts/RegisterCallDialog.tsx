@@ -23,14 +23,22 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { userFacingErrorMessage } from "@/lib/integrations/friendly-errors";
-import { isoDay, parseMoney } from "@/lib/televendas";
+import { isoDay, nextCallDay, parseMoney, workday } from "@/lib/televendas";
 
 const BOUGHT = "Comprou";
-const RESULTS = [
+const CLIENT_RESULTS = [
   BOUGHT,
   "Não atendeu",
   "Pediu para ligar depois",
   "Ainda tem estoque",
+  "Não quis comprar",
+];
+// O 1º pedido do lead é registrado ao marcar Ganho no Funil, que confere o crédito.
+const LEAD_RESULTS = [
+  "Respondeu, tem interesse",
+  "Fez cadastro",
+  "Não atendeu",
+  "Pediu para ligar depois",
   "Não quis comprar",
 ];
 
@@ -38,13 +46,25 @@ export function RegisterCallDialog({
   contact,
   open,
   onOpenChange,
+  isLead = false,
 }: {
-  contact: { id: string; name: string; recurrence_days?: number | null };
+  contact: {
+    id: string;
+    name: string;
+    recurrence_days?: number | null;
+    order_weekday?: number | null;
+  };
+  isLead?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
   const qc = useQueryClient();
-  const cycle = contact.recurrence_days || 7;
+  const today = isoDay();
+  const suggested = isLead
+    ? contact.order_weekday
+      ? nextCallDay(today, 7, contact.order_weekday)
+      : workday(today, 2)
+    : nextCallDay(today, contact.recurrence_days || 7, contact.order_weekday);
   const [result, setResult] = useState("");
   const [value, setValue] = useState("");
   const [note, setNote] = useState("");
@@ -55,8 +75,8 @@ export function RegisterCallDialog({
     setResult("");
     setValue("");
     setNote("");
-    setNext(isoDay(new Date(), cycle));
-  }, [open, cycle]);
+    setNext(suggested);
+  }, [open, suggested]);
 
   const save = useMutation({
     mutationFn: async () => {
@@ -75,7 +95,13 @@ export function RegisterCallDialog({
     },
     onSuccess: () => {
       toast.success("Contato registrado");
-      for (const key of ["recompra", "customer-orders", "contact", "contact-notes-feed"])
+      for (const key of [
+        "atendimento",
+        "customer-orders",
+        "contact-deals",
+        "contact",
+        "contact-notes-feed",
+      ])
         qc.invalidateQueries({ queryKey: [key] });
       onOpenChange(false);
     },
@@ -97,7 +123,7 @@ export function RegisterCallDialog({
                 <SelectValue placeholder="Selecione…" />
               </SelectTrigger>
               <SelectContent>
-                {RESULTS.map((r) => (
+                {(isLead ? LEAD_RESULTS : CLIENT_RESULTS).map((r) => (
                   <SelectItem key={r} value={r}>
                     {r}
                   </SelectItem>
@@ -105,6 +131,11 @@ export function RegisterCallDialog({
               </SelectContent>
             </Select>
           </div>
+          {isLead && (
+            <p className="text-caption text-muted-foreground">
+              Se ele fez o 1º pedido, marque Ganho no Funil.
+            </p>
+          )}
           {result === BOUGHT && (
             <div className="space-y-1.5">
               <Label htmlFor="call-value">Valor do pedido (R$)</Label>
@@ -137,17 +168,17 @@ export function RegisterCallDialog({
             />
             <div className="flex flex-wrap gap-2">
               {[
-                ["Amanhã", 1],
-                ["+2 dias", 2],
-                ["+1 semana", 7],
-                ["+15 dias", 15],
-              ].map(([label, days]) => (
+                ["Amanhã", workday(today, 1)],
+                ["Próxima segunda", nextCallDay(today, 7, 1)],
+                ["+1 semana", workday(today, 7)],
+                ["+15 dias", workday(today, 15)],
+              ].map(([label, day]) => (
                 <Button
                   key={label}
                   type="button"
                   size="sm"
                   variant="outline"
-                  onClick={() => setNext(isoDay(new Date(), days as number))}
+                  onClick={() => setNext(day)}
                 >
                   {label}
                 </Button>

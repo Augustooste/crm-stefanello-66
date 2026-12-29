@@ -8,7 +8,7 @@ import {
   CalendarClock,
   ListChecks,
   BarChart3,
-  Repeat,
+  PhoneCall,
   Settings,
   Workflow,
   HelpCircle,
@@ -61,10 +61,10 @@ const SHOW_ENGINE_NAVIGATION = false; // Produtos, Empresas e Agenda.
 
 const baseItems: NavItem[] = [
   { title: "Visão geral", url: "/app", icon: LayoutDashboard, roles: ALL_ROLES, group: "Operação" },
+  { title: "Atendimento", url: "/atendimento", icon: PhoneCall, roles: ["admin", "manager", "agent"], group: "Operação" },
   { title: "Funil", url: "/pipeline", icon: KanbanSquare, roles: ALL_ROLES, group: "Operação" },
   { title: "Conversas", url: "/inbox", icon: Inbox, roles: ["admin"], group: "Operação" },
   { title: "Contatos", url: "/contatos", icon: Users, roles: ALL_ROLES, group: "Operação" },
-  { title: "Recompra", url: "/recompra", icon: Repeat, roles: ["admin", "manager", "agent"], group: "Operação" },
   { title: "Atividades", url: "/atividades", icon: CalendarClock, roles: ALL_ROLES, group: "Operação" },
   { title: "Decisões", url: "/decisions", icon: ListChecks, roles: ALL_ROLES, group: "Automação e IA" },
   { title: "Acompanhamento automático", url: "/nurture", icon: Workflow, roles: ["admin"], group: "Automação e IA" },

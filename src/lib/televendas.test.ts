@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  boardColumns,
+  boardKind,
+  columnKey,
+  nextCallDay,
+  workday,
+  type BoardContact,
   buildHandoffMessage,
   daysBetween,
   formatDay,
-  groupCalls,
   parseMoney,
   percent,
   stoppedBuying,
@@ -46,12 +51,54 @@ describe("televendas", () => {
     expect(text).not.toMatch(/Telefone|undefined|null/);
   });
 
-  it("separa atrasados, hoje e próximos e formata sem mudar de dia", () => {
-    const g = groupCalls(
-      ["2026-12-28", "2026-12-29", "2027-01-02"].map((next_call_at) => ({ next_call_at })),
-      "2026-12-29",
+  it("ajusta o próximo contato ao dia de pedido, igual ao banco", () => {
+    expect(nextCallDay("2026-12-29", 7, 1)).toBe("2027-01-04");
+    expect(nextCallDay("2026-12-28", 7, 1)).toBe("2027-01-04");
+    expect(nextCallDay("2026-12-29", 7, null)).toBe("2027-01-05");
+    expect(nextCallDay("2026-12-29", 15, 1)).toBe("2027-01-11");
+    expect(workday("2027-01-01", 1)).toBe("2027-01-04");
+  });
+
+  it("monta as colunas por dia, chegando na segunda da outra semana", () => {
+    expect(boardColumns("2026-12-29").map((c) => c.title)).toEqual([
+      "Sem data",
+      "Atrasados",
+      "Hoje",
+      "Quarta 30/12",
+      "Quinta 31/12",
+      "Sexta 01/01",
+      "Segunda 04/01",
+      "Terça 05/01",
+    ]);
+    expect(boardColumns("2026-12-29", new Set(["2027-01-02"])).map((c) => c.title)).toContain(
+      "Sábado 02/01",
     );
-    expect([g.atrasados.length, g.hoje.length, g.proximos.length]).toEqual([1, 1, 1]);
+    expect(columnKey(null, "2026-12-29")).toBe("sem-data");
+    expect(columnKey("2026-12-28", "2026-12-29")).toBe("atrasados");
+    expect(columnKey("2026-12-29", "2026-12-29")).toBe("2026-12-29");
+  });
+
+  it("separa lead, cliente e quem não é trabalho agora", () => {
+    const base = {
+      recurrence_days: null,
+      next_call_at: null,
+      out_of_area: false,
+      deals: [],
+    } as unknown as BoardContact;
+    const deal = (status: string, board_key = "main") => ({
+      status,
+      stage: null,
+      board: { board_key },
+    });
+    expect(boardKind(base)).toBe("lead");
+    expect(boardKind({ ...base, deals: [deal("open")] })).toBe("lead");
+    expect(boardKind({ ...base, deals: [deal("lost")] })).toBeNull();
+    expect(boardKind({ ...base, out_of_area: true })).toBeNull();
+    expect(boardKind({ ...base, recurrence_days: 7 })).toBe("cliente");
+    expect(boardKind({ ...base, recurrence_days: 0 })).toBeNull();
+  });
+
+  it("formata a data sem mudar de dia", () => {
     expect(formatDay("2026-12-29")).toBe("29/12/2026");
     expect(daysBetween("2026-12-28", "2027-01-02")).toBe(5);
   });

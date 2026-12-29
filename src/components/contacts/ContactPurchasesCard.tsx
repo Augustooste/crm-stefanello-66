@@ -22,8 +22,10 @@ import { formatBRL } from "@/lib/format";
 import { userFacingErrorMessage } from "@/lib/integrations/friendly-errors";
 import {
   RECURRENCE_OPTIONS,
+  WEEKDAY_OPTIONS,
   formatDay,
   isoDay,
+  nextCallDay,
   parseMoney,
   recurrenceLabel,
   stoppedBuying,
@@ -38,9 +40,11 @@ const SOURCE_LABELS: Record<string, string> = {
 export function ContactPurchasesCard({
   contact,
   readOnly,
+  isLead = false,
 }: {
   contact: ContactRow;
   readOnly: boolean;
+  isLead?: boolean;
 }) {
   const qc = useQueryClient();
   const [day, setDay] = useState(isoDay());
@@ -67,7 +71,7 @@ export function ContactPurchasesCard({
   const last = orders[0]?.ordered_at;
 
   const refresh = () => {
-    for (const key of ["customer-orders", "contact", "recompra"])
+    for (const key of ["customer-orders", "contact", "atendimento"])
       qc.invalidateQueries({ queryKey: [key] });
   };
   const fail = (fallback: string) => (e: unknown) =>
@@ -78,14 +82,12 @@ export function ContactPurchasesCard({
       const amount = parseMoney(value);
       if (!amount) throw new Error("Informe o valor do pedido.");
       if (!day || day > isoDay()) throw new Error("A data do pedido não pode ser futura.");
-      const { error } = await supabase
-        .from("customer_orders")
-        .insert({
-          tenant_id: contact.tenant_id,
-          contact_id: contact.id,
-          ordered_at: day,
-          value: amount,
-        });
+      const { error } = await supabase.from("customer_orders").insert({
+        tenant_id: contact.tenant_id,
+        contact_id: contact.id,
+        ordered_at: day,
+        value: amount,
+      });
       if (error) throw error;
     },
     onSuccess: () => {
@@ -113,20 +115,28 @@ export function ContactPurchasesCard({
     onError: fail("Não foi possível excluir o pedido."),
   });
 
-  const setRecurrence = useMutation({
-    mutationFn: async (days: number) => {
-      const base = isoDay(new Date(), days);
+  const setRoutine = useMutation({
+    mutationFn: async (change: { recurrence_days?: number; order_weekday?: number | null }) => {
+      const days = change.recurrence_days ?? contact.recurrence_days;
+      const weekday =
+        change.order_weekday === undefined ? contact.order_weekday : change.order_weekday;
       const { error } = await supabase
         .from("contacts")
-        .update({ recurrence_days: days, next_call_at: days ? base : null })
+        .update({
+          ...change,
+          // Sem recorrência definida, o dia de pedido fica guardado e vale a partir do 1º pedido.
+          ...(days != null && {
+            next_call_at: days ? nextCallDay(isoDay(), days, weekday) : null,
+          }),
+        })
         .eq("id", contact.id);
       if (error) throw error;
     },
     onSuccess: () => {
-      toast.success("Recorrência atualizada");
+      toast.success("Rotina de atendimento atualizada");
       refresh();
     },
-    onError: fail("Não foi possível mudar a recorrência."),
+    onError: fail("Não foi possível mudar a rotina."),
   });
 
   const known = RECURRENCE_OPTIONS.some((o) => o.value === String(contact.recurrence_days));
@@ -157,13 +167,13 @@ export function ContactPurchasesCard({
             <Stat label="Última compra" value={formatDay(last)} />
           </div>
         )}
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-3">
           <div className="space-y-1.5">
             <Label>Recorrência</Label>
             <Select
               value={contact.recurrence_days == null ? "" : String(contact.recurrence_days)}
-              onValueChange={(v) => setRecurrence.mutate(Number(v))}
-              disabled={readOnly || setRecurrence.isPending}
+              onValueChange={(v) => setRoutine.mutate({ recurrence_days: Number(v) })}
+              disabled={readOnly || setRoutine.isPending}
             >
               <SelectTrigger aria-label="Recorrência">
                 <SelectValue placeholder="Semanal, a partir do 1º pedido" />
@@ -175,6 +185,26 @@ export function ContactPurchasesCard({
                   </SelectItem>
                 )}
                 {RECURRENCE_OPTIONS.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>
+                    {o.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label>Dia de pedido</Label>
+            <Select
+              value={String(contact.order_weekday ?? 0)}
+              onValueChange={(v) => setRoutine.mutate({ order_weekday: Number(v) || null })}
+              disabled={readOnly || setRoutine.isPending}
+            >
+              <SelectTrigger aria-label="Dia de pedido">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="0">Qualquer dia</SelectItem>
+                {WEEKDAY_OPTIONS.map((o) => (
                   <SelectItem key={o.value} value={o.value}>
                     {o.label}
                   </SelectItem>
@@ -244,7 +274,12 @@ export function ContactPurchasesCard({
           </ul>
         )}
       </CardContent>
-      <RegisterCallDialog contact={contact} open={calling} onOpenChange={setCalling} />
+      <RegisterCallDialog
+        contact={contact}
+        isLead={isLead}
+        open={calling}
+        onOpenChange={setCalling}
+      />
     </Card>
   );
 }

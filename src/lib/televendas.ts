@@ -91,23 +91,97 @@ export function buildHandoffMessage(input: {
     .join("\n");
 }
 
-export type CallRow = {
+export const WEEKDAY_OPTIONS = [
+  { value: "1", label: "Segunda" },
+  { value: "2", label: "Terça" },
+  { value: "3", label: "Quarta" },
+  { value: "4", label: "Quinta" },
+  { value: "5", label: "Sexta" },
+];
+
+const localDate = (day: string) => {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(y, m - 1, d);
+};
+const isoWeekday = (day: string) => localDate(day).getDay() || 7;
+export const addDays = (day: string, days: number) => isoDay(localDate(day), days);
+
+/** Mesma regra de private.stef_next_call: ajusta ao dia de pedido sem voltar à data base. */
+export function nextCallDay(base: string, days: number, weekday?: number | null) {
+  const target = addDays(base, days);
+  if (!weekday) return target;
+  const back = addDays(target, -((isoWeekday(target) - weekday + 7) % 7));
+  return back > base ? back : addDays(back, 7);
+}
+
+/** Primeiro dia útil a partir de `days` dias à frente. */
+export function workday(base: string, days: number) {
+  let day = addDays(base, days);
+  while (isoWeekday(day) > 5) day = addDays(day, 1);
+  return day;
+}
+
+export type BoardDeal = {
+  status: string | null;
+  stage: { name: string } | null;
+  board: { board_key: string | null } | null;
+};
+export type BoardContact = {
   id: string;
   name: string;
   phone: string | null;
   address_city: string | null;
   address_state: string | null;
   recurrence_days: number | null;
-  next_call_at: string;
+  order_weekday: number | null;
+  next_call_at: string | null;
+  out_of_area: boolean | null;
+  deals: BoardDeal[];
 };
+export type BoardKind = "lead" | "cliente";
 
-export function groupCalls<T extends { next_call_at: string }>(rows: T[], today = isoDay()) {
-  return {
-    atrasados: rows.filter((r) => r.next_call_at < today),
-    hoje: rows.filter((r) => r.next_call_at === today),
-    proximos: rows.filter((r) => r.next_call_at > today),
-  };
+/** null = não é trabalho do televendas agora (perdido, fora da área ou "não rechamar"). */
+export function boardKind(c: BoardContact): BoardKind | null {
+  if (c.recurrence_days) return "cliente";
+  if (c.recurrence_days === 0) return c.next_call_at ? "cliente" : null;
+  if (c.out_of_area) return null;
+  if (c.deals.some((d) => d.status === "open" && d.board?.board_key === "main")) return "lead";
+  if (c.deals.length === 0) return "lead";
+  return c.deals.some((d) => d.status === "won") ? "cliente" : null;
 }
+
+export const openStage = (c: BoardContact) =>
+  c.deals.find((d) => d.status === "open" && d.board?.board_key === "main")?.stage?.name ?? null;
+
+export type BoardColumn = { key: string; title: string; day: string | null };
+
+const DAY_NAMES = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+
+/** Sem data, Atrasados, Hoje e os próximos 5 dias úteis (fim de semana só se houver alguém). */
+export function boardColumns(today: string, usedDays: Set<string> = new Set()): BoardColumn[] {
+  const cols: BoardColumn[] = [
+    { key: "sem-data", title: "Sem data", day: null },
+    { key: "atrasados", title: "Atrasados", day: null },
+    { key: today, title: "Hoje", day: today },
+  ];
+  for (let i = 1, work = 0; work < 5; i++) {
+    const day = addDays(today, i);
+    const weekend = isoWeekday(day) > 5;
+    if (!weekend) work++;
+    if (!weekend || usedDays.has(day))
+      cols.push({
+        key: day,
+        title: `${DAY_NAMES[localDate(day).getDay()]} ${day.slice(8)}/${day.slice(5, 7)}`,
+        day,
+      });
+  }
+  return cols;
+}
+
+export const boardHorizon = (today: string) => boardColumns(today).at(-1)!.key;
+
+export const columnKey = (nextCall: string | null, today: string) =>
+  !nextCall ? "sem-data" : nextCall < today ? "atrasados" : nextCall;
 
 /** Dois ciclos sem pedido: um atraso isolado ainda é normal, dois já é sinal de perda. */
 export const stoppedBuying = (

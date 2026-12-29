@@ -19,6 +19,7 @@ import { Route as AppAgentesRouteImport } from './routes/_app.agentes'
 import { Route as AppAjudaRouteImport } from './routes/_app.ajuda'
 import { Route as AppAppRouteImport } from './routes/_app.app'
 import { Route as AppAssistenteRouteImport } from './routes/_app.assistente'
+import { Route as AppAtendimentoRouteImport } from './routes/_app.atendimento'
 import { Route as AppAtividadesRouteImport } from './routes/_app.atividades'
 import { Route as AppConfiguracoesRouteImport } from './routes/_app.configuracoes'
 import { Route as AppContatosRouteImport } from './routes/_app.contatos'
@@ -33,7 +34,6 @@ import { Route as AppNurtureRouteImport } from './routes/_app.nurture'
 import { Route as AppPerfilRouteImport } from './routes/_app.perfil'
 import { Route as AppPipelineRouteImport } from './routes/_app.pipeline'
 import { Route as AppProdutosRouteImport } from './routes/_app.produtos'
-import { Route as AppRecompraRouteImport } from './routes/_app.recompra'
 import { Route as AppRelatoriosRouteImport } from './routes/_app.relatorios'
 import { Route as AppTemplatesRouteImport } from './routes/_app.templates'
 import { Route as FFormIdRouteImport } from './routes/f.$formId'
@@ -97,6 +97,11 @@ const AppAppRoute = AppAppRouteImport.update({
 const AppAssistenteRoute = AppAssistenteRouteImport.update({
   id: '/assistente',
   path: '/assistente',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAtendimentoRoute = AppAtendimentoRouteImport.update({
+  id: '/atendimento',
+  path: '/atendimento',
   getParentRoute: () => AppRoute,
 } as any)
 const AppAtividadesRoute = AppAtividadesRouteImport.update({
@@ -167,11 +172,6 @@ const AppPipelineRoute = AppPipelineRouteImport.update({
 const AppProdutosRoute = AppProdutosRouteImport.update({
   id: '/produtos',
   path: '/produtos',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppRecompraRoute = AppRecompraRouteImport.update({
-  id: '/recompra',
-  path: '/recompra',
   getParentRoute: () => AppRoute,
 } as any)
 const AppRelatoriosRoute = AppRelatoriosRouteImport.update({
@@ -260,6 +260,7 @@ export interface FileRoutesByFullPath {
   '/ajuda': typeof AppAjudaRoute
   '/app': typeof AppAppRoute
   '/assistente': typeof AppAssistenteRoute
+  '/atendimento': typeof AppAtendimentoRoute
   '/atividades': typeof AppAtividadesRoute
   '/configuracoes': typeof AppConfiguracoesRoute
   '/contatos': typeof AppContatosRouteWithChildren
@@ -274,7 +275,6 @@ export interface FileRoutesByFullPath {
   '/perfil': typeof AppPerfilRoute
   '/pipeline': typeof AppPipelineRoute
   '/produtos': typeof AppProdutosRouteWithChildren
-  '/recompra': typeof AppRecompraRoute
   '/relatorios': typeof AppRelatoriosRoute
   '/templates': typeof AppTemplatesRoute
   '/f/$formId': typeof FFormIdRoute
@@ -300,6 +300,7 @@ export interface FileRoutesByTo {
   '/ajuda': typeof AppAjudaRoute
   '/app': typeof AppAppRoute
   '/assistente': typeof AppAssistenteRoute
+  '/atendimento': typeof AppAtendimentoRoute
   '/atividades': typeof AppAtividadesRoute
   '/configuracoes': typeof AppConfiguracoesRoute
   '/decisions': typeof AppDecisionsRoute
@@ -311,7 +312,6 @@ export interface FileRoutesByTo {
   '/nurture': typeof AppNurtureRoute
   '/perfil': typeof AppPerfilRoute
   '/pipeline': typeof AppPipelineRoute
-  '/recompra': typeof AppRecompraRoute
   '/relatorios': typeof AppRelatoriosRoute
   '/templates': typeof AppTemplatesRoute
   '/f/$formId': typeof FFormIdRoute
@@ -340,6 +340,7 @@ export interface FileRoutesById {
   '/_app/ajuda': typeof AppAjudaRoute
   '/_app/app': typeof AppAppRoute
   '/_app/assistente': typeof AppAssistenteRoute
+  '/_app/atendimento': typeof AppAtendimentoRoute
   '/_app/atividades': typeof AppAtividadesRoute
   '/_app/configuracoes': typeof AppConfiguracoesRoute
   '/_app/contatos': typeof AppContatosRouteWithChildren
@@ -354,7 +355,6 @@ export interface FileRoutesById {
   '/_app/perfil': typeof AppPerfilRoute
   '/_app/pipeline': typeof AppPipelineRoute
   '/_app/produtos': typeof AppProdutosRouteWithChildren
-  '/_app/recompra': typeof AppRecompraRoute
   '/_app/relatorios': typeof AppRelatoriosRoute
   '/_app/templates': typeof AppTemplatesRoute
   '/f/$formId': typeof FFormIdRoute
@@ -383,6 +383,7 @@ export interface FileRouteTypes {
     | '/ajuda'
     | '/app'
     | '/assistente'
+    | '/atendimento'
     | '/atividades'
     | '/configuracoes'
     | '/contatos'
@@ -397,7 +398,6 @@ export interface FileRouteTypes {
     | '/perfil'
     | '/pipeline'
     | '/produtos'
-    | '/recompra'
     | '/relatorios'
     | '/templates'
     | '/f/$formId'
@@ -423,6 +423,7 @@ export interface FileRouteTypes {
     | '/ajuda'
     | '/app'
     | '/assistente'
+    | '/atendimento'
     | '/atividades'
     | '/configuracoes'
     | '/decisions'
@@ -434,7 +435,6 @@ export interface FileRouteTypes {
     | '/nurture'
     | '/perfil'
     | '/pipeline'
-    | '/recompra'
     | '/relatorios'
     | '/templates'
     | '/f/$formId'
@@ -462,6 +462,7 @@ export interface FileRouteTypes {
     | '/_app/ajuda'
     | '/_app/app'
     | '/_app/assistente'
+    | '/_app/atendimento'
     | '/_app/atividades'
     | '/_app/configuracoes'
     | '/_app/contatos'
@@ -476,7 +477,6 @@ export interface FileRouteTypes {
     | '/_app/perfil'
     | '/_app/pipeline'
     | '/_app/produtos'
-    | '/_app/recompra'
     | '/_app/relatorios'
     | '/_app/templates'
     | '/f/$formId'
@@ -576,6 +576,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAssistenteRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/atendimento': {
+      id: '/_app/atendimento'
+      path: '/atendimento'
+      fullPath: '/atendimento'
+      preLoaderRoute: typeof AppAtendimentoRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/atividades': {
       id: '/_app/atividades'
       path: '/atividades'
@@ -672,13 +679,6 @@ declare module '@tanstack/react-router' {
       path: '/produtos'
       fullPath: '/produtos'
       preLoaderRoute: typeof AppProdutosRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/recompra': {
-      id: '/_app/recompra'
-      path: '/recompra'
-      fullPath: '/recompra'
-      preLoaderRoute: typeof AppRecompraRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/relatorios': {
@@ -854,6 +854,7 @@ interface AppRouteChildren {
   AppAjudaRoute: typeof AppAjudaRoute
   AppAppRoute: typeof AppAppRoute
   AppAssistenteRoute: typeof AppAssistenteRoute
+  AppAtendimentoRoute: typeof AppAtendimentoRoute
   AppAtividadesRoute: typeof AppAtividadesRoute
   AppConfiguracoesRoute: typeof AppConfiguracoesRoute
   AppContatosRoute: typeof AppContatosRouteWithChildren
@@ -868,7 +869,6 @@ interface AppRouteChildren {
   AppPerfilRoute: typeof AppPerfilRoute
   AppPipelineRoute: typeof AppPipelineRoute
   AppProdutosRoute: typeof AppProdutosRouteWithChildren
-  AppRecompraRoute: typeof AppRecompraRoute
   AppRelatoriosRoute: typeof AppRelatoriosRoute
   AppTemplatesRoute: typeof AppTemplatesRoute
   AppDocumentacaoWebhooksRoute: typeof AppDocumentacaoWebhooksRoute
@@ -881,6 +881,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAjudaRoute: AppAjudaRoute,
   AppAppRoute: AppAppRoute,
   AppAssistenteRoute: AppAssistenteRoute,
+  AppAtendimentoRoute: AppAtendimentoRoute,
   AppAtividadesRoute: AppAtividadesRoute,
   AppConfiguracoesRoute: AppConfiguracoesRoute,
   AppContatosRoute: AppContatosRouteWithChildren,
@@ -895,7 +896,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppPerfilRoute: AppPerfilRoute,
   AppPipelineRoute: AppPipelineRoute,
   AppProdutosRoute: AppProdutosRouteWithChildren,
-  AppRecompraRoute: AppRecompraRoute,
   AppRelatoriosRoute: AppRelatoriosRoute,
   AppTemplatesRoute: AppTemplatesRoute,
   AppDocumentacaoWebhooksRoute: AppDocumentacaoWebhooksRoute,

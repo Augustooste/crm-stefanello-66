@@ -2143,6 +2143,7 @@ export type Database = {
           follow_up_owner_id: string | null
           erp_code: string | null
           next_call_at: string | null
+          order_weekday: number | null
           recurrence_days: number | null
           id: string
           instagram: string | null
@@ -2196,6 +2197,7 @@ export type Database = {
           follow_up_owner_id?: string | null
           erp_code?: string | null
           next_call_at?: string | null
+          order_weekday?: number | null
           recurrence_days?: number | null
           id?: string
           instagram?: string | null
@@ -2249,6 +2251,7 @@ export type Database = {
           follow_up_owner_id?: string | null
           erp_code?: string | null
           next_call_at?: string | null
+          order_weekday?: number | null
           recurrence_days?: number | null
           id?: string
           instagram?: string | null
