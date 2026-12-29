@@ -64,6 +64,13 @@
       "when": 1798575600000,
       "tag": "0008_stef_recompra_vendedor_externo",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798579368525,
+      "tag": "0009_stef_registro_0007_0008",
+      "breakpoints": true
     }
   ]
 }

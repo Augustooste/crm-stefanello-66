@@ -2167,6 +2167,7 @@ export type Database = {
           client_origin:
             | Database["public"]["Enums"]["client_origin_type"]
             | null
+          cnpj: string | null
           company_id: string | null
           created_at: string
           current_supplier: string | null
@@ -2175,6 +2176,7 @@ export type Database = {
           department: string | null
           description: string | null
           email: string | null
+          erp_code: string | null
           follow_up_owner_id: string | null
           id: string
           instagram: string | null
@@ -2184,8 +2186,10 @@ export type Database = {
           merged_into_id: string | null
           monthly_volume_kg: number | null
           name: string
+          next_call_at: string | null
           notes: string | null
           opened_by: string | null
+          order_weekday: number | null
           out_of_area: boolean
           out_of_area_at: string | null
           out_of_area_note: string | null
@@ -2194,6 +2198,7 @@ export type Database = {
           portfolio_owner_id: string | null
           portfolio_transferred_at: string | null
           products_interest: string[]
+          recurrence_days: number | null
           region_id: string | null
           segment: Database["public"]["Enums"]["customer_segment_type"] | null
           source: string | null
@@ -2217,6 +2222,7 @@ export type Database = {
           client_origin?:
             | Database["public"]["Enums"]["client_origin_type"]
             | null
+          cnpj?: string | null
           company_id?: string | null
           created_at?: string
           current_supplier?: string | null
@@ -2225,6 +2231,7 @@ export type Database = {
           department?: string | null
           description?: string | null
           email?: string | null
+          erp_code?: string | null
           follow_up_owner_id?: string | null
           id?: string
           instagram?: string | null
@@ -2234,8 +2241,10 @@ export type Database = {
           merged_into_id?: string | null
           monthly_volume_kg?: number | null
           name: string
+          next_call_at?: string | null
           notes?: string | null
           opened_by?: string | null
+          order_weekday?: number | null
           out_of_area?: boolean
           out_of_area_at?: string | null
           out_of_area_note?: string | null
@@ -2244,6 +2253,7 @@ export type Database = {
           portfolio_owner_id?: string | null
           portfolio_transferred_at?: string | null
           products_interest?: string[]
+          recurrence_days?: number | null
           region_id?: string | null
           segment?: Database["public"]["Enums"]["customer_segment_type"] | null
           source?: string | null
@@ -2266,6 +2276,7 @@ export type Database = {
           client_origin?:
             | Database["public"]["Enums"]["client_origin_type"]
             | null
+          cnpj?: string | null
           company_id?: string | null
           created_at?: string
           current_supplier?: string | null
@@ -2274,6 +2285,7 @@ export type Database = {
           department?: string | null
           description?: string | null
           email?: string | null
+          erp_code?: string | null
           follow_up_owner_id?: string | null
           id?: string
           instagram?: string | null
@@ -2283,8 +2295,10 @@ export type Database = {
           merged_into_id?: string | null
           monthly_volume_kg?: number | null
           name?: string
+          next_call_at?: string | null
           notes?: string | null
           opened_by?: string | null
+          order_weekday?: number | null
           out_of_area?: boolean
           out_of_area_at?: string | null
           out_of_area_note?: string | null
@@ -2293,6 +2307,7 @@ export type Database = {
           portfolio_owner_id?: string | null
           portfolio_transferred_at?: string | null
           products_interest?: string[]
+          recurrence_days?: number | null
           region_id?: string | null
           segment?: Database["public"]["Enums"]["customer_segment_type"] | null
           source?: string | null
@@ -2608,6 +2623,82 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "custom_field_definitions_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      customer_orders: {
+        Row: {
+          contact_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          order_number: string | null
+          ordered_at: string
+          source: string
+          source_deal_id: string | null
+          tenant_id: string
+          value: number
+        }
+        ComputedFields: never
+        Insert: {
+          contact_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          order_number?: string | null
+          ordered_at: string
+          source?: string
+          source_deal_id?: string | null
+          tenant_id: string
+          value: number
+        }
+        Update: {
+          contact_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          order_number?: string | null
+          ordered_at?: string
+          source?: string
+          source_deal_id?: string | null
+          tenant_id?: string
+          value?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_orders_contact_id_tenant_id_fkey"
+            columns: ["contact_id", "tenant_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id", "tenant_id"]
+          },
+          {
+            foreignKeyName: "customer_orders_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_orders_source_deal_id_fkey"
+            columns: ["source_deal_id"]
+            isOneToOne: false
+            referencedRelation: "deal_sla_status"
+            referencedColumns: ["deal_id"]
+          },
+          {
+            foreignKeyName: "customer_orders_source_deal_id_fkey"
+            columns: ["source_deal_id"]
+            isOneToOne: false
+            referencedRelation: "deals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_orders_tenant_id_fkey"
             columns: ["tenant_id"]
             isOneToOne: false
             referencedRelation: "tenants"
@@ -3586,6 +3677,48 @@ export type Database = {
           },
         ]
       }
+      external_sellers: {
+        Row: {
+          active: boolean
+          created_at: string
+          id: string
+          name: string
+          phone: string | null
+          region: string | null
+          tenant_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          name: string
+          phone?: string | null
+          region?: string | null
+          tenant_id: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          name?: string
+          phone?: string | null
+          region?: string | null
+          tenant_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "external_sellers_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       feegow_sync_log: {
         Row: {
           created_at: string
@@ -4459,6 +4592,75 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "lead_forms_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lead_handoffs: {
+        Row: {
+          contact_id: string
+          external_seller_id: string
+          handed_off_at: string
+          handed_off_by: string
+          id: string
+          interest: string | null
+          message: string | null
+          reason: string
+          tenant_id: string
+          visit_status: string
+        }
+        ComputedFields: never
+        Insert: {
+          contact_id: string
+          external_seller_id: string
+          handed_off_at?: string
+          handed_off_by?: string
+          id?: string
+          interest?: string | null
+          message?: string | null
+          reason: string
+          tenant_id: string
+          visit_status?: string
+        }
+        Update: {
+          contact_id?: string
+          external_seller_id?: string
+          handed_off_at?: string
+          handed_off_by?: string
+          id?: string
+          interest?: string | null
+          message?: string | null
+          reason?: string
+          tenant_id?: string
+          visit_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lead_handoffs_contact_id_tenant_id_fkey"
+            columns: ["contact_id", "tenant_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id", "tenant_id"]
+          },
+          {
+            foreignKeyName: "lead_handoffs_external_seller_id_tenant_id_fkey"
+            columns: ["external_seller_id", "tenant_id"]
+            isOneToOne: false
+            referencedRelation: "external_sellers"
+            referencedColumns: ["id", "tenant_id"]
+          },
+          {
+            foreignKeyName: "lead_handoffs_handed_off_by_fkey"
+            columns: ["handed_off_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lead_handoffs_tenant_id_fkey"
             columns: ["tenant_id"]
             isOneToOne: false
             referencedRelation: "tenants"
@@ -6267,6 +6469,7 @@ export type Database = {
       tenant_commercial_settings: {
         Row: {
           created_at: string
+          default_recurrence_days: number
           external_seller_rs_profile_id: string | null
           finance_profile_id: string | null
           sales_manager_profile_id: string | null
@@ -6277,6 +6480,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
+          default_recurrence_days?: number
           external_seller_rs_profile_id?: string | null
           finance_profile_id?: string | null
           sales_manager_profile_id?: string | null
@@ -6286,6 +6490,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          default_recurrence_days?: number
           external_seller_rs_profile_id?: string | null
           finance_profile_id?: string | null
           sales_manager_profile_id?: string | null
@@ -7520,6 +7725,65 @@ export type Database = {
           },
         ]
       }
+      v_stef_customer_purchases: {
+        Row: {
+          average_value: number | null
+          contact_id: string | null
+          first_order_at: string | null
+          first_order_value: number | null
+          last_order_at: string | null
+          orders_count: number | null
+          repeat_value: number | null
+          tenant_id: string | null
+          total_value: number | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "customer_orders_contact_id_tenant_id_fkey"
+            columns: ["contact_id", "tenant_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id", "tenant_id"]
+          },
+          {
+            foreignKeyName: "customer_orders_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      v_stef_external_seller_results: {
+        Row: {
+          bought: number | null
+          external_seller_id: string | null
+          month: string | null
+          received: number | null
+          revenue: number | null
+          seller_name: string | null
+          tenant_id: string | null
+          visited: number | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "lead_handoffs_external_seller_id_tenant_id_fkey"
+            columns: ["external_seller_id", "tenant_id"]
+            isOneToOne: false
+            referencedRelation: "external_sellers"
+            referencedColumns: ["id", "tenant_id"]
+          },
+          {
+            foreignKeyName: "lead_handoffs_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       v_stef_first_order: {
         Row: {
           avg_ticket: number | null
@@ -8512,6 +8776,16 @@ export type Database = {
         }
         Returns: number
       }
+      register_customer_call: {
+        Args: {
+          p_contact_id: string
+          p_next_call?: string
+          p_note?: string
+          p_order_value?: number
+          p_result: string
+        }
+        Returns: undefined
+      }
       replace_kb_chunks: {
         Args: { p_chunks: Json; p_document_id: string; p_tenant_id: string }
         Returns: number
@@ -8716,6 +8990,9 @@ export type Database = {
         | "mercado"
         | "padaria"
         | "distribuidor"
+        | "lanchonete"
+        | "confeitaria"
+        | "cozinha_industrial"
         | "outro"
       lead_origin_type:
         | "trafego_pago_site"
@@ -8870,6 +9147,9 @@ export const Constants = {
         "mercado",
         "padaria",
         "distribuidor",
+        "lanchonete",
+        "confeitaria",
+        "cozinha_industrial",
         "outro",
       ],
       lead_origin_type: [

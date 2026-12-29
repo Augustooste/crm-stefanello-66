@@ -157,7 +157,7 @@ export function useCreateLeadForm() {
         slug: input.slug,
         is_active: input.isActive,
         success_message: input.successMessage,
-        fields: input.fields as unknown as Json,
+        fields: input.fields as unknown as NonNullable<Json>,
       });
       if (error) throw error;
     },
@@ -180,7 +180,7 @@ export function useUpdateLeadForm() {
           slug: input.slug,
           is_active: input.isActive,
           success_message: input.successMessage,
-          fields: input.fields as unknown as Json,
+          fields: input.fields as unknown as NonNullable<Json>,
         })
         .eq("id", input.id);
       if (error) throw error;

@@ -1,0 +1,1 @@
+-- Migração vazia: existe apenas para que o mecanismo normal aplique e registre as migrações pendentes 0007 e 0008. Não altera esquema nem dados.

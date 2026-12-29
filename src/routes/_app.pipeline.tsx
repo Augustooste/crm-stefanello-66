@@ -519,7 +519,7 @@ function PipelinePage() {
         .eq("entity", "deal")
         .order("position", { ascending: true });
       if (error) throw error;
-      return (data ?? []) as {
+      return (data ?? []) as unknown as {
         key: string;
         label: string;
         field_type: string;

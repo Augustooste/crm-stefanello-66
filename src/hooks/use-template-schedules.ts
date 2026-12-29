@@ -204,7 +204,7 @@ export function useCreateTemplateSchedule() {
         template_id: input.templateId,
         channel_id: input.channelId,
         name: input.name,
-        audience_filter: input.audience as Json,
+        audience_filter: input.audience as NonNullable<Json>,
         scheduled_for: input.scheduledFor,
       });
       if (error) throw error;
