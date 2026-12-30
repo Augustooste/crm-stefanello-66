@@ -6470,10 +6470,6 @@ export type Database = {
         Row: {
           created_at: string
           default_recurrence_days: number
-          delivery_followup_days: number
-          handoff_followup_days: number
-          lost_return_days: Json
-          sample_followup_days: number
           external_seller_rs_profile_id: string | null
           finance_profile_id: string | null
           sales_manager_profile_id: string | null
@@ -6485,10 +6481,6 @@ export type Database = {
         Insert: {
           created_at?: string
           default_recurrence_days?: number
-          delivery_followup_days?: number
-          handoff_followup_days?: number
-          lost_return_days?: Json
-          sample_followup_days?: number
           external_seller_rs_profile_id?: string | null
           finance_profile_id?: string | null
           sales_manager_profile_id?: string | null
@@ -6499,10 +6491,6 @@ export type Database = {
         Update: {
           created_at?: string
           default_recurrence_days?: number
-          delivery_followup_days?: number
-          handoff_followup_days?: number
-          lost_return_days?: Json
-          sample_followup_days?: number
           external_seller_rs_profile_id?: string | null
           finance_profile_id?: string | null
           sales_manager_profile_id?: string | null
