@@ -175,7 +175,7 @@ export function ContactPurchasesCard({
               disabled={readOnly || setRoutine.isPending}
             >
               <SelectTrigger aria-label="Recorrência">
-                <SelectValue placeholder="Semanal, a partir do 1º pedido" />
+                <SelectValue placeholder="Padrão, a partir do 1º pedido" />
               </SelectTrigger>
               <SelectContent>
                 {contact.recurrence_days != null && !known && (

@@ -20,8 +20,6 @@ export const HANDOFF_REASONS = [
   "Outro",
 ];
 
-export const HANDOFF_FOLLOWUP_DAYS = 10;
-
 export const VISIT_LABELS: Record<string, string> = {
   pendente: "Visita pendente",
   visitou: "Visitou",
@@ -63,6 +61,7 @@ export function buildHandoffMessage(input: {
   userName: string;
   reason: string;
   interest: string;
+  followupDays: number;
   contact: {
     name: string;
     phone?: string | null;
@@ -72,7 +71,7 @@ export function buildHandoffMessage(input: {
     lead_origin?: string | null;
   };
 }) {
-  const { sellerName, userName, reason, interest, contact } = input;
+  const { sellerName, userName, reason, interest, followupDays, contact } = input;
   const first = (name: string) => name.trim().split(/\s+/)[0] ?? "";
   const place = [contact.address_city, contact.address_state].filter(Boolean).join("/");
   return [
@@ -90,7 +89,7 @@ export function buildHandoffMessage(input: {
     "Depois me avisa como foi a visita, por favor?",
     "",
     // Asteriscos = negrito no WhatsApp. O prazo é o mesmo da tarefa criada em private.stef_handoff_after.
-    `*Em ${HANDOFF_FOLLOWUP_DAYS} dias vamos te chamar de novo para acompanhar o andamento desse atendimento.*`,
+    `*Em ${followupDays} ${followupDays === 1 ? "dia" : "dias"} vamos te chamar de novo para acompanhar o andamento desse atendimento.*`,
   ]
     .filter((line): line is string => typeof line === "string")
     .join("\n");

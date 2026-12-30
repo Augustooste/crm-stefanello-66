@@ -43,6 +43,7 @@ describe("televendas", () => {
       userName: "Viviane",
       reason: "Pediu atendimento presencial",
       interest: "mussarela",
+      followupDays: 15,
       contact: { name: "Pizzaria X", phone: null, address_city: "Erechim", address_state: "RS" },
     });
     expect(text).toContain("Olá, Adriano! Aqui é Viviane, do televendas da Stefanello.");
@@ -50,7 +51,7 @@ describe("televendas", () => {
     expect(text).toContain("Interesse: mussarela");
     expect(text).not.toMatch(/Telefone|undefined|null/);
     expect(text.split("\n").at(-1)).toBe(
-      "*Em 10 dias vamos te chamar de novo para acompanhar o andamento desse atendimento.*",
+      "*Em 15 dias vamos te chamar de novo para acompanhar o andamento desse atendimento.*",
     );
   });
 

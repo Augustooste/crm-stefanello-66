@@ -12,6 +12,7 @@ import { TagsTab } from "@/components/settings/TagsTab";
 import { TeamTab } from "@/components/settings/TeamTab";
 import { NotificationsTab } from "@/components/settings/NotificationsTab";
 import { CommercialCreditTab } from "@/components/settings/CommercialCreditTab";
+import { ReturnSettingsTab } from "@/components/settings/ReturnSettingsTab";
 import { ExternalSellersTab } from "@/components/settings/ExternalSellersTab";
 
 export const Route = createFileRoute("/_app/configuracoes")({
@@ -41,6 +42,7 @@ const SETTINGS_TABS = [
   { key: "equipe", label: "Equipe", visible: true },
   { key: "credito", label: "Crédito comercial", visible: true },
   { key: "vendedores", label: "Vendedores externos", visible: true },
+  { key: "prazos", label: "Prazos e retornos", visible: true },
   { key: "aparencia", label: "Aparência", visible: true },
   { key: "notificacoes", label: "Notificações", visible: true },
   { key: "perfil", label: "Perfil do negócio", visible: false },
@@ -94,6 +96,7 @@ function ConfiguracoesPage() {
           <TabsContent value="equipe"><TeamTab /></TabsContent>
           <TabsContent value="credito"><CommercialCreditTab /></TabsContent>
           <TabsContent value="vendedores"><ExternalSellersTab /></TabsContent>
+          <TabsContent value="prazos"><ReturnSettingsTab /></TabsContent>
           <TabsContent value="aparencia"><AppearanceTab /></TabsContent>
           <TabsContent value="notificacoes"><NotificationsTab /></TabsContent>
         </Tabs>

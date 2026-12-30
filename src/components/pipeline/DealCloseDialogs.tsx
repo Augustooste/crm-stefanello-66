@@ -23,24 +23,13 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
+import { useReturnSettings } from "@/lib/api/return-settings";
+import { LOST_REASON_LABELS, type LostReasonCode } from "@/lib/lost-reasons";
 import type { Database } from "@/integrations/supabase/types";
 import { PRODUCT_OPTIONS } from "@/lib/stefanello-contact";
 import { isoDay } from "@/lib/televendas";
 
 type DealsUpdate = Database["public"]["Tables"]["deals"]["Update"];
-export type LostReasonCode = NonNullable<DealsUpdate["lost_reason_code"]>;
-
-export const LOST_REASON_LABELS: Record<LostReasonCode, string> = {
-  sem_contato: "Sem contato",
-  preco: "Preço",
-  ja_tem_fornecedor: "Já tem fornecedor",
-  pedido_minimo: "Pedido mínimo",
-  amostra_nao_aprovada: "Amostra não aprovada",
-  credito_reprovado: "Crédito reprovado",
-  sem_perfil: "Sem perfil",
-  duplicado_invalido: "Duplicado ou inválido",
-};
-
 type ClosingDeal = { id: string; title: string; credit_condition: string | null };
 
 /** Motivo que impede o Ganho por causa do crédito, ou null se está liberado. */
@@ -181,6 +170,8 @@ export function LostDealDialog({
 }) {
   const [code, setCode] = useState<LostReasonCode | "">("");
   const [detail, setDetail] = useState("");
+  const { data: settings } = useReturnSettings();
+  const back = code ? settings?.lost_return_days[code] : undefined;
   return (
     <Dialog open onOpenChange={(v) => !v && onClose()}>
       <DialogContent>
@@ -203,9 +194,11 @@ export function LostDealDialog({
                 ))}
               </SelectContent>
             </Select>
-            {code === "sem_contato" && (
+            {code && settings && (
               <p className="text-caption text-muted-foreground">
-                O lead volta para nova tentativa em 75 dias.
+                {back
+                  ? `O lead volta para nova tentativa em ${back} ${back === 1 ? "dia" : "dias"}.`
+                  : "O lead não volta sozinho."}
               </p>
             )}
           </div>

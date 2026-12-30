@@ -26,6 +26,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { useCurrentProfile } from "@/lib/api/session";
+import { useReturnSettings } from "@/lib/api/return-settings";
 import { formatDate } from "@/lib/format";
 import { userFacingErrorMessage } from "@/lib/integrations/friendly-errors";
 import { HANDOFF_REASONS, VISIT_LABELS, buildHandoffMessage, whatsappLink } from "@/lib/televendas";
@@ -153,6 +154,7 @@ export function ContactHandoffCard({
 function HandoffDialog({ contact, onClose }: { contact: ContactRow; onClose: () => void }) {
   const qc = useQueryClient();
   const { data: profile } = useCurrentProfile();
+  const { data: settings } = useReturnSettings();
   const [sellerId, setSellerId] = useState("");
   const [reason, setReason] = useState(HANDOFF_REASONS[0]);
   const [interest, setInterest] = useState((contact.products_interest ?? []).join(", "));
@@ -181,6 +183,7 @@ function HandoffDialog({ contact, onClose }: { contact: ContactRow; onClose: () 
           userName: profile?.name ?? "",
           reason,
           interest,
+          followupDays: settings?.handoff_followup_days ?? 10,
           contact,
         })
       : "");

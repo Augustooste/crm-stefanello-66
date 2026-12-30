@@ -78,6 +78,13 @@
       "when": 1798637400000,
       "tag": "0010_stef_acompanhamento_10_dias",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798644000000,
+      "tag": "0011_stef_prazos_configuraveis",
+      "breakpoints": true
     }
   ]
 }
