@@ -49,6 +49,9 @@ describe("televendas", () => {
     expect(text).toContain("Cidade: Erechim/RS");
     expect(text).toContain("Interesse: mussarela");
     expect(text).not.toMatch(/Telefone|undefined|null/);
+    expect(text.split("\n").at(-1)).toBe(
+      "*Em 10 dias vamos te chamar de novo para acompanhar o andamento desse atendimento.*",
+    );
   });
 
   it("ajusta o próximo contato ao dia de pedido, igual ao banco", () => {

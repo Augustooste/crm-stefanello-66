@@ -20,6 +20,8 @@ export const HANDOFF_REASONS = [
   "Outro",
 ];
 
+export const HANDOFF_FOLLOWUP_DAYS = 10;
+
 export const VISIT_LABELS: Record<string, string> = {
   pendente: "Visita pendente",
   visitou: "Visitou",
@@ -86,6 +88,9 @@ export function buildHandoffMessage(input: {
     `Motivo: ${reason}`,
     "",
     "Depois me avisa como foi a visita, por favor?",
+    "",
+    // Asteriscos = negrito no WhatsApp. O prazo é o mesmo da tarefa criada em private.stef_handoff_after.
+    `*Em ${HANDOFF_FOLLOWUP_DAYS} dias vamos te chamar de novo para acompanhar o andamento desse atendimento.*`,
   ]
     .filter((line): line is string => typeof line === "string")
     .join("\n");

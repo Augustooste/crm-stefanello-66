@@ -71,6 +71,13 @@
       "when": 1798579368525,
       "tag": "0009_stef_registro_0007_0008",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798637400000,
+      "tag": "0010_stef_acompanhamento_10_dias",
+      "breakpoints": true
     }
   ]
 }
