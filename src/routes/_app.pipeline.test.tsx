@@ -621,6 +621,81 @@ describe("página de pipeline (/_app/pipeline)", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
+  describe("funil Stefanello: Ganho e Perdido pedem os dados do banco", () => {
+    const keyed = STAGES.map((s) => ({
+      ...s,
+      stage_key: s.is_won ? "ganho" : s.is_lost ? "perdido" : null,
+    }));
+    const withCredit = (credit_condition: string | null) =>
+      DEALS.map((d) => ({ ...d, credit_condition })) as DealRow[];
+
+    const moveOrder = () => {
+      const { calls, invocationCallOrder } = vi.mocked(supabase.rpc).mock;
+      return invocationCallOrder[
+        calls.findIndex(([name]) => (name as string) === "transition_deal_stage")
+      ];
+    };
+
+    it("Ganho avisa quando o crédito não foi avaliado e não move o negócio", async () => {
+      mockSupabaseFrom({ stages: keyed, deals: withCredit(null) });
+      renderWithQueryClient(<PipelinePage />);
+      await screen.findByText("Negócio A");
+      await clickCardAction("Negócio A", "Ganhar");
+      expect(await screen.findByRole("alert")).toHaveTextContent("crédito ainda não foi avaliado");
+      expect(screen.queryByRole("button", { name: "Marcar ganho" })).not.toBeInTheDocument();
+      expect(supabase.rpc).not.toHaveBeenCalledWith("transition_deal_stage", expect.anything());
+    });
+
+    it("Ganho grava o 1º pedido antes de mover", async () => {
+      const dealsUpdateSpy = vi.fn();
+      mockSupabaseFrom({ stages: keyed, deals: withCredit("a_vista"), dealsUpdateSpy });
+      renderWithQueryClient(<PipelinePage />);
+      await screen.findByText("Negócio A");
+      const user = await clickCardAction("Negócio A", "Ganhar");
+      const confirm = await screen.findByRole("button", { name: "Marcar ganho" });
+      expect(confirm).toBeDisabled();
+      await user.type(screen.getByLabelText("Valor (R$) *"), "1200,50");
+      await user.click(screen.getByRole("checkbox", { name: "mussarela" }));
+      await user.click(confirm);
+
+      await waitFor(() =>
+        expect(supabase.rpc).toHaveBeenCalledWith(
+          "transition_deal_stage",
+          expect.objectContaining({ p_deal_id: "d1", p_target_stage_id: "s3" }),
+        ),
+      );
+      expect(dealsUpdateSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ first_order_value: 1200.5, first_order_mix: ["mussarela"] }),
+      );
+      expect(dealsUpdateSpy.mock.invocationCallOrder[0]).toBeLessThan(
+        moveOrder(),
+      );
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    });
+
+    it("Perdido exige motivo da lista e grava o código", async () => {
+      const dealsUpdateSpy = vi.fn();
+      mockSupabaseFrom({ stages: keyed, dealsUpdateSpy });
+      renderWithQueryClient(<PipelinePage />);
+      await screen.findByText("Negócio A");
+      const user = await clickCardAction("Negócio A", "Perder");
+      const confirm = await screen.findByRole("button", { name: "Marcar perdido" });
+      expect(confirm).toBeDisabled();
+      await user.click(screen.getByRole("combobox", { name: "Motivo da perda" }));
+      await user.click(await screen.findByRole("option", { name: "Preço" }));
+      await user.type(screen.getByLabelText("Detalhe"), "2 reais a menos");
+      await user.click(confirm);
+
+      await waitFor(() =>
+        expect(supabase.rpc).toHaveBeenCalledWith(
+          "transition_deal_stage",
+          expect.objectContaining({ p_target_stage_id: "s4", p_reason: "Preço: 2 reais a menos" }),
+        ),
+      );
+      expect(dealsUpdateSpy).toHaveBeenCalledWith({ lost_reason_code: "preco" });
+    });
+  });
+
   it("abre com dealId no search: resolve o board do negócio e destaca o card", async () => {
     vi.spyOn(Route, "useSearch").mockReturnValue({ dealId: "d1" });
     let dealsCallCount = 0;

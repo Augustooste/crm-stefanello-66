@@ -93,6 +93,7 @@ import {
 import { buildDealBriefing, type DealBriefing, type DealFollowupStatus } from "@/lib/deal-briefing";
 import { DealChatDialog } from "@/components/pipeline/deal-chat-dialog";
 import { DealCommercialCreditSection } from "@/components/pipeline/DealCommercialCreditSection";
+import { LostDealDialog, WonDealDialog } from "@/components/pipeline/DealCloseDialogs";
 import { DealCreditSection, type CreditCondition } from "@/components/pipeline/DealCreditSection";
 import { MeetingPrepSheet } from "@/components/pipeline/meeting-prep-sheet";
 import { MeetingResultSheet } from "@/components/pipeline/meeting-result-sheet";
@@ -106,11 +107,20 @@ import {
   transitionDealStage,
   usePipelineAutomationState,
   usePipelineRealtime,
+  type DealsUpdate,
 } from "@/lib/api/pipeline-automation";
 import type { CustomFieldOption, CustomFieldType } from "@/lib/custom-fields";
 import type { CustomFieldColumn } from "@/lib/custom-field-display";
 
-type Stage = { id: string; name: string; position: number; is_won: boolean; is_lost: boolean };
+type Stage = {
+  id: string;
+  name: string;
+  position: number;
+  is_won: boolean;
+  is_lost: boolean;
+  /** Etapa do funil Stefanello com regra no banco; vazio nos demais funis. */
+  stage_key?: string | null;
+};
 type DealRow = {
   id: string;
   title: string;
@@ -335,7 +345,7 @@ function PipelinePage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("board_stages")
-        .select("id, name, position, is_won, is_lost")
+        .select("id, name, position, is_won, is_lost, stage_key")
         .eq("board_id", boardId!)
         .order("position");
       if (error) throw error;
@@ -538,6 +548,7 @@ function PipelinePage() {
   const [activeDeal, setActiveDeal] = useState<DealRow | null>(null);
   const [lostFor, setLostFor] = useState<DealRow | null>(null);
   const [lostReason, setLostReason] = useState("");
+  const [wonFor, setWonFor] = useState<DealRow | null>(null);
   const [openNew, setOpenNew] = useState(false);
   /** Assistente de configuração aberto no passo do Nicho pelo estado vazio do funil. */
   const [setupOpen, setSetupOpen] = useState(false);
@@ -679,10 +690,21 @@ function PipelinePage() {
     toStageId: string;
     status?: "open" | "won" | "lost";
     lost_reason?: string | null;
+    /** Dados que o banco exige antes de aceitar Ganho ou Perdido. */
+    fields?: DealsUpdate;
   };
 
   const moveMut = useMutation({
-    mutationFn: async ({ dealId, fromStageId, toStageId, status, lost_reason }: MoveVars) => {
+    mutationFn: async ({ dealId, fromStageId, toStageId, status, lost_reason, fields }: MoveVars) => {
+      if (fields) {
+        const { data, error } = await supabase
+          .from("deals")
+          .update(fields)
+          .eq("id", dealId)
+          .select("id");
+        if (error) throw error;
+        if (!data?.length) throw new Error("Você não tem acesso para mudar este negócio.");
+      }
       await transitionDealStage({
         dealId,
         expectedStageId: fromStageId,
@@ -731,6 +753,10 @@ function PipelinePage() {
     if (toStage.is_lost) {
       setLostFor(deal);
       setLostReason("");
+      return;
+    }
+    if (toStage.stage_key === "ganho") {
+      setWonFor(deal);
       return;
     }
     moveMut.mutate({
@@ -1047,15 +1073,7 @@ function PipelinePage() {
                         highlightDealId={highlightDealId}
                         isFiltered={hasActiveFilters}
                         boardTotal={funnelSummary.total}
-                        onWin={(deal) =>
-                          wonStage &&
-                          moveMut.mutate({
-                            dealId: deal.id,
-                            fromStageId: deal.stage_id,
-                            toStageId: wonStage.id,
-                            status: "won",
-                          })
-                        }
+                        onWin={(deal) => wonStage && handleMoveToStage(deal, wonStage)}
                         onLose={(d) => {
                           setLostFor(d);
                           setLostReason("");
@@ -1099,7 +1117,61 @@ function PipelinePage() {
         </>
       )}
 
-      <Dialog open={!!lostFor} onOpenChange={(v) => !v && setLostFor(null)}>
+      {wonFor && wonStage && (
+        <WonDealDialog
+          deal={wonFor}
+          pending={moveMut.isPending}
+          onClose={() => setWonFor(null)}
+          onConfirm={(fields) =>
+            moveMut.mutate(
+              {
+                dealId: wonFor.id,
+                fromStageId: wonFor.stage_id,
+                toStageId: wonStage.id,
+                status: "won",
+                fields,
+              },
+              {
+                onSuccess: () => {
+                  toast.success("Negócio ganho. O cliente entrou na rotina de recompra.");
+                  for (const key of ["atendimento", "customer-orders", "contact", "contact-deals"])
+                    qc.invalidateQueries({ queryKey: [key] });
+                  setWonFor(null);
+                },
+              },
+            )
+          }
+        />
+      )}
+      {lostFor && lostStage?.stage_key === "perdido" && (
+        <LostDealDialog
+          deal={lostFor}
+          pending={moveMut.isPending}
+          onClose={() => setLostFor(null)}
+          onConfirm={(code, reason) =>
+            moveMut.mutate(
+              {
+                dealId: lostFor.id,
+                fromStageId: lostFor.stage_id,
+                toStageId: lostStage.id,
+                status: "lost",
+                lost_reason: reason,
+                fields: { lost_reason_code: code },
+              },
+              {
+                onSuccess: () => {
+                  qc.invalidateQueries({ queryKey: ["atendimento"] });
+                  setLostFor(null);
+                },
+              },
+            )
+          }
+        />
+      )}
+
+      <Dialog
+        open={!!lostFor && lostStage?.stage_key !== "perdido"}
+        onOpenChange={(v) => !v && setLostFor(null)}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Marcar como perdido</DialogTitle>
