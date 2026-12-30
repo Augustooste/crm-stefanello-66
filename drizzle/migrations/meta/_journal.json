@@ -99,6 +99,13 @@
       "when": 1798648000000,
       "tag": "0013_stef_avaliacao_credito",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798648010662,
+      "tag": "0014_stef_registro_0013",
+      "breakpoints": true
     }
   ]
 }

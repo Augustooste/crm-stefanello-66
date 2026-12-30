@@ -1,0 +1,1 @@
+-- Migração vazia: registra a aplicação da migração 0013_stef_avaliacao_credito. Nenhum comando.

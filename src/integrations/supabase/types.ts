@@ -2170,6 +2170,12 @@ export type Database = {
           cnpj: string | null
           company_id: string | null
           created_at: string
+          credit_condition:
+            | Database["public"]["Enums"]["credit_condition_type"]
+            | null
+          credit_evaluated_at: string | null
+          credit_limit: number | null
+          credit_max_term_days: number | null
           current_supplier: string | null
           custom_fields: NonNullable<Json>
           deleted_at: string | null
@@ -2225,6 +2231,12 @@ export type Database = {
           cnpj?: string | null
           company_id?: string | null
           created_at?: string
+          credit_condition?:
+            | Database["public"]["Enums"]["credit_condition_type"]
+            | null
+          credit_evaluated_at?: string | null
+          credit_limit?: number | null
+          credit_max_term_days?: number | null
           current_supplier?: string | null
           custom_fields?: NonNullable<Json>
           deleted_at?: string | null
@@ -2279,6 +2291,12 @@ export type Database = {
           cnpj?: string | null
           company_id?: string | null
           created_at?: string
+          credit_condition?:
+            | Database["public"]["Enums"]["credit_condition_type"]
+            | null
+          credit_evaluated_at?: string | null
+          credit_limit?: number | null
+          credit_max_term_days?: number | null
           current_supplier?: string | null
           custom_fields?: NonNullable<Json>
           deleted_at?: string | null
@@ -2472,6 +2490,108 @@ export type Database = {
           },
           {
             foreignKeyName: "conversations_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      credit_reviews: {
+        Row: {
+          alerts: string[]
+          answered_at: string | null
+          answered_by: string | null
+          cnpj: string
+          company: Json | null
+          condition: Database["public"]["Enums"]["credit_condition_type"] | null
+          contact_email: string | null
+          contact_id: string
+          contact_name: string
+          contact_phone: string | null
+          contact_place: string | null
+          created_at: string
+          credit_limit: number | null
+          due_at: string
+          id: string
+          lookup_attempts: number
+          lookup_request_id: number | null
+          lookup_sent_at: string | null
+          max_term_days: number | null
+          notes: string | null
+          status: string
+          tenant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          alerts?: string[]
+          answered_at?: string | null
+          answered_by?: string | null
+          cnpj: string
+          company?: Json | null
+          condition?:
+            | Database["public"]["Enums"]["credit_condition_type"]
+            | null
+          contact_email?: string | null
+          contact_id: string
+          contact_name: string
+          contact_phone?: string | null
+          contact_place?: string | null
+          created_at?: string
+          credit_limit?: number | null
+          due_at: string
+          id?: string
+          lookup_attempts?: number
+          lookup_request_id?: number | null
+          lookup_sent_at?: string | null
+          max_term_days?: number | null
+          notes?: string | null
+          status?: string
+          tenant_id: string
+        }
+        Update: {
+          alerts?: string[]
+          answered_at?: string | null
+          answered_by?: string | null
+          cnpj?: string
+          company?: Json | null
+          condition?:
+            | Database["public"]["Enums"]["credit_condition_type"]
+            | null
+          contact_email?: string | null
+          contact_id?: string
+          contact_name?: string
+          contact_phone?: string | null
+          contact_place?: string | null
+          created_at?: string
+          credit_limit?: number | null
+          due_at?: string
+          id?: string
+          lookup_attempts?: number
+          lookup_request_id?: number | null
+          lookup_sent_at?: string | null
+          max_term_days?: number | null
+          notes?: string | null
+          status?: string
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "credit_reviews_answered_by_fkey"
+            columns: ["answered_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "credit_reviews_contact_id_tenant_id_fkey"
+            columns: ["contact_id", "tenant_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id", "tenant_id"]
+          },
+          {
+            foreignKeyName: "credit_reviews_tenant_id_fkey"
             columns: ["tenant_id"]
             isOneToOne: false
             referencedRelation: "tenants"
@@ -8031,6 +8151,26 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      answer_credit_review: {
+        Args: {
+          p_condition: string
+          p_limit?: number
+          p_max_term?: number
+          p_notes?: string
+          p_token: string
+        }
+        Returns: undefined
+      }
+      answer_credit_review_crm: {
+        Args: {
+          p_condition: string
+          p_limit?: number
+          p_max_term?: number
+          p_notes?: string
+          p_review_id: string
+        }
+        Returns: undefined
+      }
       api_allowed_scopes: {
         Args: Record<PropertyKey, never>
         Returns: string[]
@@ -8479,6 +8619,11 @@ export type Database = {
           channel_id: string
           webhook_token: string
         }[]
+      }
+      get_credit_review: { Args: { p_token: string }; Returns: Json }
+      get_credit_review_token: {
+        Args: { p_review_id: string }
+        Returns: string
       }
       get_edge_function_error_alerts: {
         Args: Record<PropertyKey, never>
