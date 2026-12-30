@@ -4,6 +4,8 @@ import { toast } from "sonner";
 import { Pencil, Plus } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
+import { MoneyInput } from "@/components/common/MoneyInput";
+import { formatMoney } from "@/lib/money";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -210,8 +212,8 @@ export function CommercialCreditTab() {
                       {!a.active && <Badge variant="secondary">Inativa</Badge>}
                     </div>
                     <p className="text-caption text-muted-foreground">
-                      Disponível R$ {formatCreditNumber(a.usage?.available_amount ?? a.budget_total)} de R$ {formatCreditNumber(a.budget_total)} · até R${" "}
-                      {formatCreditNumber(a.max_per_client)} por cliente · {formatCreditNumber(a.usage?.active_clients ?? 0)} de{" "}
+                      Disponível {formatMoney(a.usage?.available_amount ?? a.budget_total)} de {formatMoney(a.budget_total)} · até{" "}
+                      {formatMoney(a.max_per_client)} por cliente · {formatCreditNumber(a.usage?.active_clients ?? 0)} de{" "}
                       {a.max_clients == null ? "sem limite de" : formatCreditNumber(a.max_clients)} clientes
                     </p>
                     <p className="text-caption text-muted-foreground">
@@ -248,7 +250,7 @@ export function CommercialCreditTab() {
                       <Badge variant={g.status === "inadimplente" ? "destructive" : "secondary"}>{STATUS_LABELS[g.status] ?? g.status}</Badge>
                     </div>
                     <p className="text-caption text-muted-foreground">
-                      R$ {formatCreditNumber(g.amount)} · prazo {(g.payment_terms_days ?? []).join("/") || "—"} dias · alçada de {allowanceOwner(g.allowance_id)} ·
+                      {formatMoney(g.amount)} · prazo {(g.payment_terms_days ?? []).join("/") || "—"} dias · alçada de {allowanceOwner(g.allowance_id)} ·
                       concedido por {g.granter?.name ?? "—"} em {new Date(g.granted_at).toLocaleDateString("pt-BR")}
                     </p>
                   </div>
@@ -303,11 +305,11 @@ export function CommercialCreditTab() {
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <Label htmlFor="cca-budget">Total da alçada (R$)</Label>
-                <Input id="cca-budget" inputMode="numeric" value={form.budgetTotal} onChange={(e) => setForm((f) => ({ ...f, budgetTotal: digits(e.target.value) }))} />
+                <MoneyInput id="cca-budget" wholeReais value={form.budgetTotal === "" ? null : Number(form.budgetTotal)} onValueChange={(v) => setForm((f) => ({ ...f, budgetTotal: v == null ? "" : String(v) }))} />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="cca-per-client">Máximo por cliente (R$)</Label>
-                <Input id="cca-per-client" inputMode="numeric" value={form.maxPerClient} onChange={(e) => setForm((f) => ({ ...f, maxPerClient: digits(e.target.value) }))} />
+                <MoneyInput id="cca-per-client" wholeReais value={form.maxPerClient === "" ? null : Number(form.maxPerClient)} onValueChange={(v) => setForm((f) => ({ ...f, maxPerClient: v == null ? "" : String(v) }))} />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="cca-max-clients">Clientes ao mesmo tempo</Label>

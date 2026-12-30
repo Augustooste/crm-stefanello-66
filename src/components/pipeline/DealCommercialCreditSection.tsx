@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import { MoneyInput } from "@/components/common/MoneyInput";
+import { formatMoney } from "@/lib/money";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -36,7 +38,7 @@ export function DealCommercialCreditSection({
 }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [amount, setAmount] = useState("");
+  const [amount, setAmount] = useState<number | null>(null);
   const [terms, setTerms] = useState<number[]>([]);
   const [notes, setNotes] = useState("");
 
@@ -80,8 +82,8 @@ export function DealCommercialCreditSection({
 
   const grant = useMutation({
     mutationFn: async () => {
-      const value = Number(amount);
-      if (!Number.isInteger(value) || value <= 0) throw new Error("Informe um valor inteiro maior que zero.");
+      const value = amount ?? 0;
+      if (!Number.isInteger(value) || value <= 0) throw new Error("Informe um valor maior que zero.");
       const { error } = await supabase.rpc("grant_commercial_credit", {
         p_deal_id: dealId,
         p_amount: value,
@@ -93,7 +95,7 @@ export function DealCommercialCreditSection({
     onSuccess: () => {
       toast.success("Crédito comercial concedido");
       setOpen(false);
-      setAmount("");
+      setAmount(null);
       setTerms([]);
       setNotes("");
       refresh();
@@ -128,7 +130,7 @@ export function DealCommercialCreditSection({
       {g ? (
         <>
           <p className="text-caption">
-            R$ {formatCreditNumber(g.amount)} · prazo {(g.payment_terms_days ?? []).join("/") || "—"} dias · concedido por {granter} em{" "}
+            {formatMoney(g.amount ?? 0)} · prazo {(g.payment_terms_days ?? []).join("/") || "—"} dias · concedido por {granter} em{" "}
             {new Date(g.granted_at).toLocaleDateString("pt-BR")} · {STATUS_LABELS[g.status] ?? g.status}
           </p>
           {canManage && (
@@ -154,13 +156,13 @@ export function DealCommercialCreditSection({
               <DialogTitle>Conceder crédito comercial</DialogTitle>
             </DialogHeader>
             <p className="text-caption text-muted-foreground">
-              Disponível: R$ {formatCreditNumber(a.available_amount)} de R$ {formatCreditNumber(a.budget_total)} ·{" "}
+              Disponível: {formatMoney(a.available_amount ?? 0)} de {formatMoney(a.budget_total ?? 0)} ·{" "}
               {formatCreditNumber(a.active_clients)} de {formatCreditNumber(a.max_clients)} clientes
             </p>
-            <p className="text-caption text-muted-foreground">Máximo por cliente: R$ {formatCreditNumber(a.max_per_client)}</p>
+            <p className="text-caption text-muted-foreground">Máximo por cliente: {formatMoney(a.max_per_client ?? 0)}</p>
             <div className="space-y-1.5">
-              <Label htmlFor={`cc-amount-${dealId}`}>Valor (R$, inteiro)</Label>
-              <Input id={`cc-amount-${dealId}`} inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))} />
+              <Label htmlFor={`cc-amount-${dealId}`}>Valor (R$)</Label>
+              <MoneyInput id={`cc-amount-${dealId}`} wholeReais value={amount} onValueChange={setAmount} />
             </div>
             <fieldset className="space-y-1.5">
               <legend className="text-sm font-medium">Prazos (dias)</legend>

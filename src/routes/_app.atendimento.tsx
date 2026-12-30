@@ -33,7 +33,7 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
-import { formatBRL } from "@/lib/format";
+import { formatMoney } from "@/lib/money";
 import { userFacingErrorMessage } from "@/lib/integrations/friendly-errors";
 import { normalizeCity } from "@/lib/stefanello-contact";
 import { cn } from "@/lib/utils";
@@ -386,7 +386,7 @@ function BoardCard({ row, today, onCall }: { row: Row; today: string; onCall: ()
       {row.purchase && (
         <p className="text-caption text-muted-foreground">
           Última {formatDay(row.purchase.last_order_at)} · total{" "}
-          {formatBRL(Number(row.purchase.total_value))}
+          {formatMoney(Number(row.purchase.total_value))}
         </p>
       )}
       {late > 0 && (
@@ -457,7 +457,7 @@ function SellersTab() {
         <>
           <p className="text-body text-foreground">
             {total.received} cliente(s) passado(s), {total.bought} compraram (
-            {percent(total.bought, total.received)}), somando {formatBRL(total.revenue)}.
+            {percent(total.bought, total.received)}), somando {formatMoney(total.revenue)}.
           </p>
           <div className="rounded-lg border border-border bg-surface">
             <Table>
@@ -482,7 +482,7 @@ function SellersTab() {
                       {percent(r.bought ?? 0, r.received ?? 0)}
                     </TableCell>
                     <TableCell className="text-right">
-                      {formatBRL(Number(r.revenue ?? 0))}
+                      {formatMoney(Number(r.revenue ?? 0))}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -496,7 +496,7 @@ function SellersTab() {
                   <TableCell className="text-right">
                     {percent(total.bought, total.received)}
                   </TableCell>
-                  <TableCell className="text-right">{formatBRL(total.revenue)}</TableCell>
+                  <TableCell className="text-right">{formatMoney(total.revenue)}</TableCell>
                 </TableRow>
               </TableFooter>
             </Table>

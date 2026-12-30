@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { PhoneCall, Trash2 } from "lucide-react";
 
+import { MoneyInput } from "@/components/common/MoneyInput";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import type { ContactRow } from "@/components/contacts/ContactFormDialog";
 import { RegisterCallDialog } from "@/components/contacts/RegisterCallDialog";
@@ -18,7 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
-import { formatBRL } from "@/lib/format";
+import { formatMoney } from "@/lib/money";
 import { userFacingErrorMessage } from "@/lib/integrations/friendly-errors";
 import {
   RECURRENCE_OPTIONS,
@@ -26,7 +27,6 @@ import {
   formatDay,
   isoDay,
   nextCallDay,
-  parseMoney,
   recurrenceLabel,
   stoppedBuying,
 } from "@/lib/televendas";
@@ -48,7 +48,7 @@ export function ContactPurchasesCard({
 }) {
   const qc = useQueryClient();
   const [day, setDay] = useState(isoDay());
-  const [value, setValue] = useState("");
+  const [value, setValue] = useState<number | null>(null);
   const [calling, setCalling] = useState(false);
 
   const ordersQ = useQuery({
@@ -79,20 +79,19 @@ export function ContactPurchasesCard({
 
   const add = useMutation({
     mutationFn: async () => {
-      const amount = parseMoney(value);
-      if (!amount) throw new Error("Informe o valor do pedido.");
+      if (!value) throw new Error("Informe o valor do pedido.");
       if (!day || day > isoDay()) throw new Error("A data do pedido não pode ser futura.");
       const { error } = await supabase.from("customer_orders").insert({
         tenant_id: contact.tenant_id,
         contact_id: contact.id,
         ordered_at: day,
-        value: amount,
+        value,
       });
       if (error) throw error;
     },
     onSuccess: () => {
       toast.success("Pedido lançado");
-      setValue("");
+      setValue(null);
       refresh();
     },
     onError: fail("Não foi possível lançar o pedido."),
@@ -159,11 +158,11 @@ export function ContactPurchasesCard({
           <p className="text-caption text-destructive">Não foi possível carregar os pedidos.</p>
         ) : (
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-6">
-            <Stat label="1º pedido" value={first ? formatBRL(Number(first.value)) : "—"} />
-            <Stat label="Recompras" value={orders.length > 1 ? formatBRL(repeat) : "—"} />
-            <Stat label="Total comprado" value={first ? formatBRL(total) : "—"} strong />
+            <Stat label="1º pedido" value={first ? formatMoney(Number(first.value)) : "—"} />
+            <Stat label="Recompras" value={orders.length > 1 ? formatMoney(repeat) : "—"} />
+            <Stat label="Total comprado" value={first ? formatMoney(total) : "—"} strong />
             <Stat label="Pedidos" value={String(orders.length)} />
-            <Stat label="Ticket médio" value={first ? formatBRL(total / orders.length) : "—"} />
+            <Stat label="Ticket médio" value={first ? formatMoney(total / orders.length) : "—"} />
             <Stat label="Última compra" value={formatDay(last)} />
           </div>
         )}
@@ -234,11 +233,10 @@ export function ContactPurchasesCard({
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="order-value">Valor (R$)</Label>
-              <Input
+              <MoneyInput
                 id="order-value"
-                inputMode="decimal"
                 value={value}
-                onChange={(e) => setValue(e.target.value)}
+                onValueChange={setValue}
                 placeholder="500,00"
               />
             </div>
@@ -252,7 +250,7 @@ export function ContactPurchasesCard({
             {orders.map((o) => (
               <li key={o.id} className="flex items-center gap-3 py-2 text-body">
                 <span className="w-24 text-muted-foreground">{formatDay(o.ordered_at)}</span>
-                <span className="font-medium">{formatBRL(Number(o.value))}</span>
+                <span className="font-medium">{formatMoney(Number(o.value))}</span>
                 <span className="text-caption text-muted-foreground">
                   {SOURCE_LABELS[o.source] ?? o.source}
                   {o.order_number ? ` nº ${o.order_number}` : ""}

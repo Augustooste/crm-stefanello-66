@@ -73,6 +73,8 @@ import {
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { MoneyInput } from "@/components/common/MoneyInput";
+import { moneyText, moneyValue } from "@/lib/money";
 import { originLabel } from "@/lib/stefanello-contact";
 import { supabase } from "@/integrations/supabase/client";
 import { useCurrentProfile, useTenantProfiles } from "@/lib/api/session";
@@ -1776,7 +1778,11 @@ function NewDealDialog({
           </div>
           <div className="space-y-1.5">
             <Label>Valor (R$)</Label>
-            <Input {...form.register("value")} placeholder="0,00" inputMode="decimal" />
+            <MoneyInput
+              aria-label="Valor"
+              value={moneyValue(form.watch("value") ?? "")}
+              onValueChange={(v) => form.setValue("value", moneyText(v))}
+            />
           </div>
 
           <DialogFooter>

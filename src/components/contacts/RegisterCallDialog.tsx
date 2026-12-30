@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import { MoneyInput } from "@/components/common/MoneyInput";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -23,7 +24,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { userFacingErrorMessage } from "@/lib/integrations/friendly-errors";
-import { isoDay, nextCallDay, parseMoney, workday } from "@/lib/televendas";
+import { isoDay, nextCallDay, workday } from "@/lib/televendas";
 
 const BOUGHT = "Comprou";
 const CLIENT_RESULTS = [
@@ -66,14 +67,14 @@ export function RegisterCallDialog({
       : workday(today, 2)
     : nextCallDay(today, contact.recurrence_days || 7, contact.order_weekday);
   const [result, setResult] = useState("");
-  const [value, setValue] = useState("");
+  const [value, setValue] = useState<number | null>(null);
   const [note, setNote] = useState("");
   const [next, setNext] = useState("");
 
   useEffect(() => {
     if (!open) return;
     setResult("");
-    setValue("");
+    setValue(null);
     setNote("");
     setNext(suggested);
   }, [open, suggested]);
@@ -81,7 +82,7 @@ export function RegisterCallDialog({
   const save = useMutation({
     mutationFn: async () => {
       if (!result) throw new Error("Escolha o resultado do contato.");
-      const orderValue = result === BOUGHT ? parseMoney(value) : null;
+      const orderValue = result === BOUGHT ? value : null;
       if (result === BOUGHT && !orderValue) throw new Error("Informe o valor do pedido.");
       if (!next) throw new Error("Marque o próximo contato.");
       const { error } = await supabase.rpc("register_customer_call", {
@@ -139,11 +140,10 @@ export function RegisterCallDialog({
           {result === BOUGHT && (
             <div className="space-y-1.5">
               <Label htmlFor="call-value">Valor do pedido (R$)</Label>
-              <Input
+              <MoneyInput
                 id="call-value"
-                inputMode="decimal"
                 value={value}
-                onChange={(e) => setValue(e.target.value)}
+                onValueChange={setValue}
                 placeholder="500,00"
               />
             </div>
