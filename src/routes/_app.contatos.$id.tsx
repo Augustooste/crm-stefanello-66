@@ -44,6 +44,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/common/EmptyState";
+import { creditSummary, formatCnpj } from "@/lib/credit";
 import { supabase } from "@/integrations/supabase/client";
 import { formatBRL, formatDate, formatDateTime, formatUSD, relativeFromNow } from "@/lib/format";
 import {
@@ -224,7 +225,7 @@ function ContactDetail() {
       const { data, error } = await supabase
         .from("contacts")
         .select(
-          "id, tenant_id, name, phone, email, source, tags, notes, ai_paused, created_at, deleted_at, merged_into_id, ai_memory, company_id, status, job_title, department, address_street, address_city, address_state, address_zip, address_country, birthday, website, instagram, linkedin, description, avatar_url, owner_id, lead_origin, segment, monthly_volume_kg, current_supplier, products_interest, client_origin, opened_by, portfolio_owner_id, follow_up_owner_id, portfolio_transferred_at, out_of_area, region_id, cnpj, erp_code, recurrence_days, order_weekday, next_call_at",
+          "id, tenant_id, name, phone, email, source, tags, notes, ai_paused, created_at, deleted_at, merged_into_id, ai_memory, company_id, status, job_title, department, address_street, address_city, address_state, address_zip, address_country, birthday, website, instagram, linkedin, description, avatar_url, owner_id, lead_origin, segment, monthly_volume_kg, current_supplier, products_interest, client_origin, opened_by, portfolio_owner_id, follow_up_owner_id, portfolio_transferred_at, out_of_area, region_id, cnpj, credit_condition, credit_limit, credit_max_term_days, erp_code, recurrence_days, order_weekday, next_call_at",
         )
         .eq("id", id)
         .maybeSingle();
@@ -863,7 +864,8 @@ function ContactDetail() {
                 value={contact.products_interest?.join(", ") || "—"}
               />
               <Field label="Responsável" value={memberName(contact.owner_id)} />
-              <Field label="CNPJ" value={contact.cnpj || "—"} />
+              <Field label="CNPJ" value={contact.cnpj ? formatCnpj(contact.cnpj) : "—"} />
+              <Field label="Crédito" value={creditSummary(contact).label} />
               <Field label="Código no Cigam" value={contact.erp_code || "—"} />
             </CardContent>
           </Card>

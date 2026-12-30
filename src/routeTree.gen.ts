@@ -23,6 +23,7 @@ import { Route as AppAtendimentoRouteImport } from './routes/_app.atendimento'
 import { Route as AppAtividadesRouteImport } from './routes/_app.atividades'
 import { Route as AppConfiguracoesRouteImport } from './routes/_app.configuracoes'
 import { Route as AppContatosRouteImport } from './routes/_app.contatos'
+import { Route as AppCreditoRouteImport } from './routes/_app.credito'
 import { Route as AppDecisionsRouteImport } from './routes/_app.decisions'
 import { Route as AppDigestSemanalRouteImport } from './routes/_app.digest-semanal'
 import { Route as AppEmpresasRouteImport } from './routes/_app.empresas'
@@ -36,6 +37,7 @@ import { Route as AppPipelineRouteImport } from './routes/_app.pipeline'
 import { Route as AppProdutosRouteImport } from './routes/_app.produtos'
 import { Route as AppRelatoriosRouteImport } from './routes/_app.relatorios'
 import { Route as AppTemplatesRouteImport } from './routes/_app.templates'
+import { Route as AvaliacaoTokenRouteImport } from './routes/avaliacao.$token'
 import { Route as FFormIdRouteImport } from './routes/f.$formId'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as AppAgentesIndexRouteImport } from './routes/_app.agentes.index'
@@ -119,6 +121,11 @@ const AppContatosRoute = AppContatosRouteImport.update({
   path: '/contatos',
   getParentRoute: () => AppRoute,
 } as any)
+const AppCreditoRoute = AppCreditoRouteImport.update({
+  id: '/credito',
+  path: '/credito',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppDecisionsRoute = AppDecisionsRouteImport.update({
   id: '/decisions',
   path: '/decisions',
@@ -183,6 +190,11 @@ const AppTemplatesRoute = AppTemplatesRouteImport.update({
   id: '/templates',
   path: '/templates',
   getParentRoute: () => AppRoute,
+} as any)
+const AvaliacaoTokenRoute = AvaliacaoTokenRouteImport.update({
+  id: '/avaliacao/$token',
+  path: '/avaliacao/$token',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const FFormIdRoute = FFormIdRouteImport.update({
   id: '/f/$formId',
@@ -264,6 +276,7 @@ export interface FileRoutesByFullPath {
   '/atividades': typeof AppAtividadesRoute
   '/configuracoes': typeof AppConfiguracoesRoute
   '/contatos': typeof AppContatosRouteWithChildren
+  '/credito': typeof AppCreditoRoute
   '/decisions': typeof AppDecisionsRoute
   '/digest-semanal': typeof AppDigestSemanalRoute
   '/empresas': typeof AppEmpresasRouteWithChildren
@@ -277,6 +290,7 @@ export interface FileRoutesByFullPath {
   '/produtos': typeof AppProdutosRouteWithChildren
   '/relatorios': typeof AppRelatoriosRoute
   '/templates': typeof AppTemplatesRoute
+  '/avaliacao/$token': typeof AvaliacaoTokenRoute
   '/f/$formId': typeof FFormIdRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/agentes/$agentId': typeof AppAgentesAgentIdRoute
@@ -303,6 +317,7 @@ export interface FileRoutesByTo {
   '/atendimento': typeof AppAtendimentoRoute
   '/atividades': typeof AppAtividadesRoute
   '/configuracoes': typeof AppConfiguracoesRoute
+  '/credito': typeof AppCreditoRoute
   '/decisions': typeof AppDecisionsRoute
   '/digest-semanal': typeof AppDigestSemanalRoute
   '/falhas-ia': typeof AppFalhasIaRoute
@@ -314,6 +329,7 @@ export interface FileRoutesByTo {
   '/pipeline': typeof AppPipelineRoute
   '/relatorios': typeof AppRelatoriosRoute
   '/templates': typeof AppTemplatesRoute
+  '/avaliacao/$token': typeof AvaliacaoTokenRoute
   '/f/$formId': typeof FFormIdRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/agentes/$agentId': typeof AppAgentesAgentIdRoute
@@ -344,6 +360,7 @@ export interface FileRoutesById {
   '/_app/atividades': typeof AppAtividadesRoute
   '/_app/configuracoes': typeof AppConfiguracoesRoute
   '/_app/contatos': typeof AppContatosRouteWithChildren
+  '/_app/credito': typeof AppCreditoRoute
   '/_app/decisions': typeof AppDecisionsRoute
   '/_app/digest-semanal': typeof AppDigestSemanalRoute
   '/_app/empresas': typeof AppEmpresasRouteWithChildren
@@ -357,6 +374,7 @@ export interface FileRoutesById {
   '/_app/produtos': typeof AppProdutosRouteWithChildren
   '/_app/relatorios': typeof AppRelatoriosRoute
   '/_app/templates': typeof AppTemplatesRoute
+  '/avaliacao/$token': typeof AvaliacaoTokenRoute
   '/f/$formId': typeof FFormIdRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/_app/agentes/$agentId': typeof AppAgentesAgentIdRoute
@@ -387,6 +405,7 @@ export interface FileRouteTypes {
     | '/atividades'
     | '/configuracoes'
     | '/contatos'
+    | '/credito'
     | '/decisions'
     | '/digest-semanal'
     | '/empresas'
@@ -400,6 +419,7 @@ export interface FileRouteTypes {
     | '/produtos'
     | '/relatorios'
     | '/templates'
+    | '/avaliacao/$token'
     | '/f/$formId'
     | '/.lovable/oauth/consent'
     | '/agentes/$agentId'
@@ -426,6 +446,7 @@ export interface FileRouteTypes {
     | '/atendimento'
     | '/atividades'
     | '/configuracoes'
+    | '/credito'
     | '/decisions'
     | '/digest-semanal'
     | '/falhas-ia'
@@ -437,6 +458,7 @@ export interface FileRouteTypes {
     | '/pipeline'
     | '/relatorios'
     | '/templates'
+    | '/avaliacao/$token'
     | '/f/$formId'
     | '/.lovable/oauth/consent'
     | '/agentes/$agentId'
@@ -466,6 +488,7 @@ export interface FileRouteTypes {
     | '/_app/atividades'
     | '/_app/configuracoes'
     | '/_app/contatos'
+    | '/_app/credito'
     | '/_app/decisions'
     | '/_app/digest-semanal'
     | '/_app/empresas'
@@ -479,6 +502,7 @@ export interface FileRouteTypes {
     | '/_app/produtos'
     | '/_app/relatorios'
     | '/_app/templates'
+    | '/avaliacao/$token'
     | '/f/$formId'
     | '/.lovable/oauth/consent'
     | '/_app/agentes/$agentId'
@@ -499,6 +523,7 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   AuthRoute: typeof AuthRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  AvaliacaoTokenRoute: typeof AvaliacaoTokenRoute
   FFormIdRoute: typeof FFormIdRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   ApiPublicEdgeHealthRoute: typeof ApiPublicEdgeHealthRoute
@@ -604,6 +629,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppContatosRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/credito': {
+      id: '/_app/credito'
+      path: '/credito'
+      fullPath: '/credito'
+      preLoaderRoute: typeof AppCreditoRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/decisions': {
       id: '/_app/decisions'
       path: '/decisions'
@@ -694,6 +726,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/templates'
       preLoaderRoute: typeof AppTemplatesRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/avaliacao/$token': {
+      id: '/avaliacao/$token'
+      path: '/avaliacao/$token'
+      fullPath: '/avaliacao/$token'
+      preLoaderRoute: typeof AvaliacaoTokenRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/f/$formId': {
       id: '/f/$formId'
@@ -858,6 +897,7 @@ interface AppRouteChildren {
   AppAtividadesRoute: typeof AppAtividadesRoute
   AppConfiguracoesRoute: typeof AppConfiguracoesRoute
   AppContatosRoute: typeof AppContatosRouteWithChildren
+  AppCreditoRoute: typeof AppCreditoRoute
   AppDecisionsRoute: typeof AppDecisionsRoute
   AppDigestSemanalRoute: typeof AppDigestSemanalRoute
   AppEmpresasRoute: typeof AppEmpresasRouteWithChildren
@@ -885,6 +925,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAtividadesRoute: AppAtividadesRoute,
   AppConfiguracoesRoute: AppConfiguracoesRoute,
   AppContatosRoute: AppContatosRouteWithChildren,
+  AppCreditoRoute: AppCreditoRoute,
   AppDecisionsRoute: AppDecisionsRoute,
   AppDigestSemanalRoute: AppDigestSemanalRoute,
   AppEmpresasRoute: AppEmpresasRouteWithChildren,
@@ -908,6 +949,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   AuthRoute: AuthRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  AvaliacaoTokenRoute: AvaliacaoTokenRoute,
   FFormIdRoute: FFormIdRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   ApiPublicEdgeHealthRoute: ApiPublicEdgeHealthRoute,

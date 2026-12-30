@@ -8,7 +8,7 @@ export const LOST_REASON_LABELS: Record<LostReasonCode, string> = {
   ja_tem_fornecedor: "Já tem fornecedor",
   pedido_minimo: "Pedido mínimo",
   amostra_nao_aprovada: "Amostra não aprovada",
-  credito_reprovado: "Crédito reprovado",
+  credito_reprovado: "Não aceitou à vista",
   sem_perfil: "Sem perfil",
   duplicado_invalido: "Duplicado ou inválido",
 };

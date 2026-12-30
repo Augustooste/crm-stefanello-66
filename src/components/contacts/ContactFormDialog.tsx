@@ -48,6 +48,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import { cleanCnpj, isValidCnpj } from "@/lib/credit";
 import { supabase } from "@/integrations/supabase/client";
 import { useCurrentProfile, useTenantProfiles } from "@/lib/api/session";
 import { usePluginActive } from "@/lib/api/plugins";
@@ -94,6 +95,9 @@ export type ContactRow = {
   avatar_url?: string | null;
   owner_id?: string | null;
   cnpj?: string | null;
+  credit_condition?: string | null;
+  credit_limit?: number | null;
+  credit_max_term_days?: number | null;
   erp_code?: string | null;
   recurrence_days?: number | null;
   next_call_at?: string | null;
@@ -137,8 +141,8 @@ const baseSchema = z.object({
   cnpj: z
     .string()
     .refine(
-      (v) => !v.trim() || v.replace(/\W/g, "").length === 14,
-      "CNPJ precisa ter 14 caracteres",
+      (v) => !v.trim() || isValidCnpj(v),
+      "CNPJ inválido. Confira os números.",
     ),
   erp_code: z.string(),
   owner_id: z.string(),
@@ -450,7 +454,7 @@ export function ContactFormDialog({
         linkedin: data.linkedin || null,
         description: data.description || null,
         // Só letras e números: é a chave para cruzar com o Cigam.
-        cnpj: data.cnpj.replace(/\W/g, "").toUpperCase() || null,
+        cnpj: cleanCnpj(data.cnpj) || null,
         erp_code: data.erp_code.trim() || null,
         lead_origin: (data.lead_origin || null) as LeadOrigin | null,
         // `source` acompanha a origem do funil; texto antigo só fica se não houver origem.
@@ -746,8 +750,12 @@ export function ContactFormDialog({
               <div className="space-y-1.5">
                 <Label htmlFor="cnpj">CNPJ</Label>
                 <Input id="cnpj" {...register("cnpj")} aria-invalid={!!errors.cnpj} />
-                {errors.cnpj && (
+                {errors.cnpj ? (
                   <p className="text-caption text-destructive">{errors.cnpj.message}</p>
+                ) : (
+                  <p className="text-caption text-muted-foreground">
+                    Com o CNPJ, a avaliação de crédito começa sozinha.
+                  </p>
                 )}
               </div>
               <div className="space-y-1.5">

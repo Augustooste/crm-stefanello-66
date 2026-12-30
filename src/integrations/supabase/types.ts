@@ -2170,6 +2170,10 @@ export type Database = {
           cnpj: string | null
           company_id: string | null
           created_at: string
+          credit_condition: Database["public"]["Enums"]["credit_condition_type"] | null
+          credit_evaluated_at: string | null
+          credit_limit: number | null
+          credit_max_term_days: number | null
           current_supplier: string | null
           custom_fields: NonNullable<Json>
           deleted_at: string | null
@@ -2225,6 +2229,10 @@ export type Database = {
           cnpj?: string | null
           company_id?: string | null
           created_at?: string
+          credit_condition?: Database["public"]["Enums"]["credit_condition_type"] | null
+          credit_evaluated_at?: string | null
+          credit_limit?: number | null
+          credit_max_term_days?: number | null
           current_supplier?: string | null
           custom_fields?: NonNullable<Json>
           deleted_at?: string | null
@@ -2279,6 +2287,10 @@ export type Database = {
           cnpj?: string | null
           company_id?: string | null
           created_at?: string
+          credit_condition?: Database["public"]["Enums"]["credit_condition_type"] | null
+          credit_evaluated_at?: string | null
+          credit_limit?: number | null
+          credit_max_term_days?: number | null
           current_supplier?: string | null
           custom_fields?: NonNullable<Json>
           deleted_at?: string | null
@@ -2478,6 +2490,72 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      credit_reviews: {
+        Row: {
+          alerts: string[]
+          answered_at: string | null
+          answered_by: string | null
+          cnpj: string
+          company: Json | null
+          condition: Database["public"]["Enums"]["credit_condition_type"] | null
+          contact_email: string | null
+          contact_id: string
+          contact_name: string
+          contact_phone: string | null
+          contact_place: string | null
+          created_at: string
+          credit_limit: number | null
+          due_at: string
+          id: string
+          max_term_days: number | null
+          notes: string | null
+          status: string
+          tenant_id: string
+        }
+        Insert: {
+          alerts?: string[]
+          answered_at?: string | null
+          answered_by?: string | null
+          cnpj?: string
+          company?: Json | null
+          condition?: Database["public"]["Enums"]["credit_condition_type"] | null
+          contact_email?: string | null
+          contact_id?: string
+          contact_name?: string
+          contact_phone?: string | null
+          contact_place?: string | null
+          created_at?: string
+          credit_limit?: number | null
+          due_at?: string
+          id?: string
+          max_term_days?: number | null
+          notes?: string | null
+          status?: string
+          tenant_id?: string
+        }
+        Update: {
+          alerts?: string[]
+          answered_at?: string | null
+          answered_by?: string | null
+          cnpj?: string
+          company?: Json | null
+          condition?: Database["public"]["Enums"]["credit_condition_type"] | null
+          contact_email?: string | null
+          contact_id?: string
+          contact_name?: string
+          contact_phone?: string | null
+          contact_place?: string | null
+          created_at?: string
+          credit_limit?: number | null
+          due_at?: string
+          id?: string
+          max_term_days?: number | null
+          notes?: string | null
+          status?: string
+          tenant_id?: string
+        }
+        Relationships: []
       }
       crm_companies: {
         Row: {
@@ -8787,6 +8865,38 @@ export type Database = {
           p_tenant_id: string
         }
         Returns: number
+      }
+      answer_credit_review: {
+        Args: {
+          p_condition: string
+          p_limit?: number
+          p_max_term?: number
+          p_notes?: string
+          p_token: string
+        }
+        Returns: undefined
+      }
+      answer_credit_review_crm: {
+        Args: {
+          p_condition: string
+          p_limit?: number
+          p_max_term?: number
+          p_notes?: string
+          p_review_id: string
+        }
+        Returns: undefined
+      }
+      get_credit_review: {
+        Args: {
+          p_token: string
+        }
+        Returns: Json
+      }
+      get_credit_review_token: {
+        Args: {
+          p_review_id: string
+        }
+        Returns: string
       }
       register_customer_call: {
         Args: {

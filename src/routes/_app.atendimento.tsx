@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
+import { creditSummary, type ContactCredit } from "@/lib/credit";
 import { formatMoney } from "@/lib/money";
 import { userFacingErrorMessage } from "@/lib/integrations/friendly-errors";
 import { normalizeCity } from "@/lib/stefanello-contact";
@@ -77,17 +78,17 @@ type Purchase = {
   total_value: number | null;
   last_order_at: string | null;
 };
-type Row = BoardContact & { kind: BoardKind; purchase?: Purchase };
+type Row = BoardContact & ContactCredit & { kind: BoardKind; purchase?: Purchase };
 type Board = { rows: Row[]; later: number };
 
 const PAGE = 1000;
 const COLUMN_LIMIT = 50;
 const COLUMNS =
-  "id, name, phone, address_city, address_state, recurrence_days, order_weekday, next_call_at, out_of_area, deals(status, stage:board_stages(name), board:boards(board_key))";
+  "id, name, phone, address_city, address_state, recurrence_days, order_weekday, next_call_at, out_of_area, cnpj, credit_condition, credit_limit, credit_max_term_days, deals(status, stage:board_stages(name), board:boards(board_key))";
 
 async function fetchBoard(today: string): Promise<Board> {
   const horizon = boardHorizon(today);
-  const contacts: BoardContact[] = [];
+  const contacts: (BoardContact & ContactCredit)[] = [];
   // Em páginas: a API devolve no máximo 1.000 linhas e a carteira pode passar disso.
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await supabase
@@ -101,7 +102,7 @@ async function fetchBoard(today: string): Promise<Board> {
       .order("id")
       .range(from, from + PAGE - 1);
     if (error) throw error;
-    contacts.push(...((data ?? []) as unknown as BoardContact[]));
+    contacts.push(...((data ?? []) as unknown as (BoardContact & ContactCredit)[]));
     if ((data ?? []).length < PAGE) break;
   }
   const later = await supabase
@@ -354,6 +355,7 @@ function Column({
 function BoardCard({ row, today, onCall }: { row: Row; today: string; onCall: () => void }) {
   const { listeners, setNodeRef, isDragging } = useDraggable({ id: row.id });
   const link = whatsappLink(row.phone);
+  const credit = creditSummary(row);
   const late = row.next_call_at ? daysBetween(row.next_call_at, today) : 0;
   return (
     <div
@@ -375,6 +377,9 @@ function BoardCard({ row, today, onCall }: { row: Row; today: string; onCall: ()
         <StatusBadge variant={row.kind === "lead" ? "warning" : "success"}>
           {row.kind === "lead" ? (openStage(row) ?? "Lead") : "Cliente"}
         </StatusBadge>
+        {(row.kind === "lead" || row.credit_condition) && (
+          <StatusBadge variant={credit.variant}>{credit.label}</StatusBadge>
+        )}
         {stoppedBuying(row.purchase?.last_order_at, row.recurrence_days, today) && (
           <StatusBadge variant="destructive">Parou de comprar</StatusBadge>
         )}
