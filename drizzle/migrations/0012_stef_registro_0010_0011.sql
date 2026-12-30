@@ -1,0 +1,1 @@
+-- Migração vazia: registra a aplicação das migrações 0010_stef_acompanhamento_10_dias e 0011_stef_prazos_configuraveis. Nenhum comando.
