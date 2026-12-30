@@ -79,7 +79,9 @@ export function CreditAnswerForm({
       {credit && (
         <>
           <div className="space-y-2">
-            <Label className="block" htmlFor={`${id}-limit`}>Limite de crédito (R$)</Label>
+            <Label className="block" htmlFor={`${id}-limit`}>
+              Limite de crédito (R$)
+            </Label>
             <div className="grid grid-cols-4 gap-2">
               {LIMITS.map((v) => (
                 <Choice key={v} on={limit === v} onClick={() => setLimit(v)}>
@@ -108,7 +110,9 @@ export function CreditAnswerForm({
         </>
       )}
       <div className="space-y-2">
-        <Label className="block" htmlFor={`${id}-notes`}>Observação (opcional)</Label>
+        <Label className="block" htmlFor={`${id}-notes`}>
+          Observação (opcional)
+        </Label>
         <Textarea
           id={`${id}-notes`}
           rows={2}
