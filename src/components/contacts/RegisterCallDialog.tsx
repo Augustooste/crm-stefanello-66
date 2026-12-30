@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
-import { MoneyInput } from "@/components/common/MoneyInput";
+import { HighValueNotice, MoneyInput } from "@/components/common/MoneyInput";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -146,6 +146,7 @@ export function RegisterCallDialog({
                 onValueChange={setValue}
                 placeholder="500,00"
               />
+              <HighValueNotice value={value} />
             </div>
           )}
           <div className="space-y-1.5">

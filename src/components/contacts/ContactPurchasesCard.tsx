@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { PhoneCall, Trash2 } from "lucide-react";
 
-import { MoneyInput } from "@/components/common/MoneyInput";
+import { HighValueNotice, MoneyInput } from "@/components/common/MoneyInput";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import type { ContactRow } from "@/components/contacts/ContactFormDialog";
 import { RegisterCallDialog } from "@/components/contacts/RegisterCallDialog";
@@ -239,6 +239,7 @@ export function ContactPurchasesCard({
                 onValueChange={setValue}
                 placeholder="500,00"
               />
+              <HighValueNotice value={value} />
             </div>
             <Button type="submit" variant="outline" disabled={add.isPending}>
               Lançar pedido
@@ -255,6 +256,7 @@ export function ContactPurchasesCard({
                   {SOURCE_LABELS[o.source] ?? o.source}
                   {o.order_number ? ` nº ${o.order_number}` : ""}
                 </span>
+                {o.source !== "cigam" && <StatusBadge variant="warning">A conferir</StatusBadge>}
                 {o.source === "manual" && !readOnly && (
                   <Button
                     variant="ghost"

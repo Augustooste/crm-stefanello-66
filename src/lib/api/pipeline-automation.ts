@@ -82,6 +82,7 @@ export interface TransitionCommand {
   decision: string;
   confidence: number | null;
   created_at: string;
+  actor_type?: string | null;
 }
 
 export interface PipelineAutomationState {
@@ -163,7 +164,7 @@ export function usePipelineAutomationState(dealIds: string[]) {
           .limit(500),
         supabase
           .from("deal_stage_transition_commands")
-          .select("id, deal_id, status, decision, confidence, created_at")
+          .select("id, deal_id, status, decision, confidence, created_at, actor_type")
           .in("deal_id", stableIds)
           .order("created_at", { ascending: false })
           .limit(500),

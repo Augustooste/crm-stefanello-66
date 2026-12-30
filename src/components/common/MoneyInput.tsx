@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 
 import { Input } from "@/components/ui/input";
-import { moneyText, moneyTyping, moneyValue } from "@/lib/money";
+import { formatMoney, moneyText, moneyTyping, moneyValue } from "@/lib/money";
 import { parseMoney } from "@/lib/televendas";
 
 type Props = Omit<ComponentProps<typeof Input>, "value" | "onChange" | "type"> & {
@@ -63,5 +63,18 @@ export function MoneyInput({ value, onValueChange, wholeReais = false, onBlur, .
         onBlur?.(e);
       }}
     />
+  );
+}
+
+// Muito acima de um pedido normal do televendas (1º pedido médio de R$ 745): costuma ser zero a mais.
+const HIGH_ORDER_VALUE = 20_000;
+
+/** Aviso, sem bloquear, para valor de pedido que parece erro de digitação. */
+export function HighValueNotice({ value }: { value: number | null }) {
+  if (value == null || value < HIGH_ORDER_VALUE) return null;
+  return (
+    <p role="status" className="text-caption font-medium text-destructive">
+      Valor muito alto: {formatMoney(value)}. Confira antes de salvar.
+    </p>
   );
 }

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import { MoneyInput } from "@/components/common/MoneyInput";
+import { HighValueNotice, MoneyInput } from "@/components/common/MoneyInput";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -27,10 +27,16 @@ import { useReturnSettings } from "@/lib/api/return-settings";
 import { LOST_REASON_LABELS, type LostReasonCode } from "@/lib/lost-reasons";
 import type { Database } from "@/integrations/supabase/types";
 import { PRODUCT_OPTIONS } from "@/lib/stefanello-contact";
+import { formatMoney } from "@/lib/money";
 import { isoDay } from "@/lib/televendas";
 
 type DealsUpdate = Database["public"]["Tables"]["deals"]["Update"];
-type ClosingDeal = { id: string; title: string; credit_condition: string | null };
+type ClosingDeal = {
+  id: string;
+  title: string;
+  credit_condition: string | null;
+  credit_limit: number | null;
+};
 
 /** Motivo que impede o Ganho por causa do crédito, ou null se está liberado. */
 export function creditBlock(condition: string | null, hasCommercialCredit: boolean) {
@@ -38,6 +44,17 @@ export function creditBlock(condition: string | null, hasCommercialCredit: boole
     return "O crédito ainda não foi avaliado. A condição precisa ser preenchida na etapa Cadastro e crédito.";
   if (condition === "sem_aprovacao" && !hasCommercialCredit)
     return "O Financeiro não aprovou o crédito deste cliente. Para seguir, conceda crédito comercial ou peça uma nova avaliação.";
+  return null;
+}
+
+/** Quanto este pedido pode custar; null = sem teto (à vista ou limite não informado). */
+export function orderCeiling(
+  condition: string | null,
+  creditLimit: number | null,
+  grantAmount: number | null,
+) {
+  if (condition === "credito_aprovado") return creditLimit;
+  if (condition === "sem_aprovacao") return grantAmount;
   return null;
 }
 
@@ -63,22 +80,25 @@ export function WonDealDialog({
     queryFn: async () => {
       const { data, error } = await supabase
         .from("commercial_credit_grants")
-        .select("id")
+        .select("amount")
         .eq("deal_id", deal.id)
         .eq("status", "ativo")
         .limit(1);
       if (error) throw error;
-      return (data ?? []).length > 0;
+      return data?.[0]?.amount ?? null;
     },
   });
   const block =
-    needsGrant && grantQ.isLoading ? null : creditBlock(deal.credit_condition, !!grantQ.data);
+    needsGrant && grantQ.isLoading ? null : creditBlock(deal.credit_condition, grantQ.data != null);
+  const ceiling = orderCeiling(deal.credit_condition, deal.credit_limit, grantQ.data ?? null);
+  const overLimit = ceiling != null && value != null && value > ceiling;
   const ready =
     !block &&
     !(needsGrant && grantQ.isLoading) &&
     !!day &&
     day <= isoDay() &&
     !!value &&
+    !overLimit &&
     products.length > 0;
 
   return (
@@ -110,6 +130,19 @@ export function WonDealDialog({
                 <MoneyInput id="won-value" value={value} onValueChange={setValue} />
               </div>
             </div>
+            {overLimit ? (
+              <p role="alert" className="text-body text-destructive">
+                O pedido de {formatMoney(value)} passa do crédito liberado, de{" "}
+                {formatMoney(ceiling)}. Reduza o pedido ou peça ao Financeiro para rever o limite.
+              </p>
+            ) : (
+              <HighValueNotice value={value} />
+            )}
+            {deal.credit_condition === "credito_aprovado" && ceiling == null && (
+              <p className="text-caption text-destructive">
+                O crédito foi aprovado sem limite informado. Confirme o valor com o Financeiro.
+              </p>
+            )}
             <fieldset className="space-y-1.5">
               <legend className="text-body font-medium">Produtos comprados *</legend>
               <div className="flex flex-wrap gap-3">

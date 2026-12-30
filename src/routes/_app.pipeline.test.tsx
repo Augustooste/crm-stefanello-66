@@ -673,6 +673,28 @@ describe("página de pipeline (/_app/pipeline)", () => {
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     });
 
+    it("Ganho barra pedido acima do limite de crédito e avisa valor muito alto", async () => {
+      const deals = DEALS.map((d) => ({
+        ...d,
+        credit_condition: "credito_aprovado",
+        credit_limit: 50000,
+      })) as unknown as DealRow[];
+      mockSupabaseFrom({ stages: keyed, deals });
+      renderWithQueryClient(<PipelinePage />);
+      await screen.findByText("Negócio A");
+      const user = await clickCardAction("Negócio A", "Ganhar");
+      const value = await screen.findByLabelText("Valor (R$) *");
+      await user.click(screen.getByRole("checkbox", { name: "mussarela" }));
+      await user.type(value, "50000,01");
+      expect(screen.getByRole("alert")).toHaveTextContent("passa do crédito liberado");
+      expect(screen.getByRole("button", { name: "Marcar ganho" })).toBeDisabled();
+      await user.clear(value);
+      await user.type(value, "50000");
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(screen.getByText(/Valor muito alto/)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Marcar ganho" })).toBeEnabled();
+    });
+
     it("Perdido exige motivo da lista e grava o código", async () => {
       const dealsUpdateSpy = vi.fn();
       mockSupabaseFrom({ stages: keyed, dealsUpdateSpy });

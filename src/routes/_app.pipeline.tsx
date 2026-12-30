@@ -415,12 +415,15 @@ function PipelinePage() {
       current.pending ??= pending;
       result.set(pending.deal_id, current);
     }
+    // Só o que a IA fez: movimento da equipe ou de regra do sistema não é "IA acompanhando".
     for (const history of automationQuery.data?.history ?? []) {
+      if (history.actor_type !== "ai") continue;
       const current = result.get(history.deal_id) ?? { evaluations: [] };
       current.latestHistory ??= history;
       result.set(history.deal_id, current);
     }
     for (const command of automationQuery.data?.commands ?? []) {
+      if (command.actor_type !== "ai") continue;
       const current = result.get(command.deal_id) ?? { evaluations: [] };
       current.latestCommand ??= command;
       result.set(command.deal_id, current);
